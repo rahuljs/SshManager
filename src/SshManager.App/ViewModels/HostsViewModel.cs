@@ -8,6 +8,7 @@ using CommunityToolkit.Mvvm.Input;
 using SshManager.App.Dialogs;
 using SshManager.App.Services;
 using SshManager.Core.Config;
+using SshManager.Core.Import;
 using SshManager.Core.Keys;
 using SshManager.Core.State;
 
@@ -377,6 +378,48 @@ public sealed partial class HostsViewModel : ObservableObject
 
     [RelayCommand]
     private void ClearSearch() => SearchText = "";
+
+    [RelayCommand]
+    private void ImportPutty()
+    {
+        var sessions = PuttyRegistry.ReadSessions();
+        if (sessions.Count == 0)
+        {
+            _toast.Show("No PuTTY SSH sessions found on this PC.");
+            return;
+        }
+
+        var items = sessions.Select(s =>
+        {
+            var alias = PuttyImporter.SuggestAlias(s.SessionName);
+            var taken = Session.AliasTaken(alias, null);
+            var key = PuttyImporter.ResolveKey(s, Session.SshDirectory);
+            var note = taken ? "An existing host already uses this alias — rename to import." :
+                       s.UsesPuttyKey && key is null ? "Uses a .ppk key: convert it on the Keys page, then set the key." :
+                       key is not null ? "Key: " + key : null;
+            return new PuttyImportItem(s, alias, key, note) { IsSelected = !taken };
+        }).ToList();
+
+        bool ok = _dialogs.ShowForm("Import from PuTTY", new PuttyImportView { DataContext = items }, "Import selected", () =>
+        {
+            var chosen = items.Where(i => i.IsSelected).ToList();
+            if (chosen.Count == 0) return "Select at least one session.";
+            var dup = chosen.GroupBy(i => i.Alias.Trim(), StringComparer.OrdinalIgnoreCase).FirstOrDefault(g => g.Count() > 1);
+            if (dup is not null) return $"Alias \"{dup.Key}\" is used twice.";
+            foreach (var i in chosen)
+                if (HostValidator.ValidatePatterns(i.Alias, a => Session.AliasTaken(a, null)) is { } error) return $"{i.Alias}: {error}";
+            return null;
+        });
+        if (!ok) return;
+
+        var doc = Session.Main.Document;
+        ConfigBlock? last = null;
+        foreach (var item in items.Where(i => i.IsSelected))
+            last = PuttyImporter.AddToDocument(doc, item.Session, item.Alias.Trim(), item.Key);
+        Session.Commit();
+        Rebuild(last);
+        _toast.Success($"Imported {items.Count(i => i.IsSelected)} PuTTY session(s). Save to write them to the config.");
+    }
 
     private static string FirstLine(string text)
         => text.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l.Trim()).FirstOrDefault(l => l.Length > 0) ?? "failed";

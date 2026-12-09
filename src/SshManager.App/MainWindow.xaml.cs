@@ -15,6 +15,10 @@ public partial class MainWindow : FluentWindow
 {
     private readonly ShellViewModel _vm;
 
+    private readonly TrayService _tray;
+    private readonly IntPtr _hwnd;
+    private bool _exiting;
+
     public MainWindow(StartupOptions options)
     {
         InitializeComponent();
@@ -28,6 +32,54 @@ public partial class MainWindow : FluentWindow
             if (e.PropertyName == nameof(ShellViewModel.IsPaletteOpen) && _vm.IsPaletteOpen)
                 Dispatcher.BeginInvoke(() => PaletteBox.Focus(), System.Windows.Threading.DispatcherPriority.Input);
         };
+
+        _tray = new TrayService(
+            () => _vm.FavoriteAliases,
+            () => _vm.RecentAliases,
+            alias => _vm.ConnectAlias(alias),
+            ShowFromTray,
+            () => { ShowFromTray(); _vm.OpenPalette(); },
+            ExitApp);
+
+        // The handle exists before the window is shown, so the hotkey also works when starting in the tray.
+        _hwnd = new System.Windows.Interop.WindowInteropHelper(this).EnsureHandle();
+        System.Windows.Interop.HwndSource.FromHwnd(_hwnd)?.AddHook(WndProc);
+        _vm.Settings.ApplyHotkey = enable =>
+        {
+            WindowsIntegration.UnregisterQuickConnectHotkey(_hwnd);
+            return !enable || WindowsIntegration.RegisterQuickConnectHotkey(_hwnd);
+        };
+        if (_vm.State.Settings.QuickConnectHotkey && !_vm.Settings.ApplyHotkey(true))
+            _vm.Settings.HotkeyUnavailable = true;
+    }
+
+    private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (msg == WindowsIntegration.WM_HOTKEY && wParam.ToInt32() == WindowsIntegration.HotkeyId)
+        {
+            ShowFromTray();
+            _vm.OpenPalette();
+            handled = true;
+        }
+        return IntPtr.Zero;
+    }
+
+    public void ShowFromTray()
+    {
+        Show();
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        Activate();
+        // Bring to the front even when another app has focus.
+        Topmost = true;
+        Topmost = false;
+        Focus();
+    }
+
+    private void ExitApp()
+    {
+        _exiting = true;
+        ShowFromTray();
+        Close();
     }
 
     public ShellViewModel ViewModel => _vm;
@@ -162,11 +214,22 @@ public partial class MainWindow : FluentWindow
     private void Window_Closing(object? sender, CancelEventArgs e)
     {
         CommitFocusedEdit();
+        SavePlacement();
+
+        // Close button with "keep running in tray": just hide. Exit from the tray really quits.
+        if (!_exiting && _vm.State.Settings.CloseToTray)
+        {
+            e.Cancel = true;
+            Hide();
+            _tray.NotifyStillRunning();
+            return;
+        }
+
         if (_vm.Session.IsDirty)
         {
             var choice = _vm.Dialogs.Ask("Unsaved changes", "Save your changes to the ssh config before closing?",
                 "Save", "Don't save");
-            if (choice == Dialogs.DialogChoice.Close) { e.Cancel = true; return; }
+            if (choice == Dialogs.DialogChoice.Close) { e.Cancel = true; _exiting = false; return; }
             if (choice == Dialogs.DialogChoice.Primary)
             {
                 e.Cancel = true;
@@ -175,15 +238,34 @@ public partial class MainWindow : FluentWindow
             }
         }
 
+        int running = _vm.Tunnels.RunningCount;
+        if (running > 0)
+        {
+            if (!_vm.Dialogs.Confirm("Tunnels are running", $"{running} tunnel(s) will be stopped when SSH Manager quits.", "Stop and quit"))
+            {
+                e.Cancel = true;
+                _exiting = false;
+                return;
+            }
+            _vm.Tunnels.StopAll();
+        }
+
+        WindowsIntegration.UnregisterQuickConnectHotkey(_hwnd);
+        _tray.Dispose();
+        _vm.Dispose();
+    }
+
+    private void SavePlacement()
+    {
+        if (!IsVisible) return;
         var bounds = WindowState == WindowState.Normal ? new Rect(Left, Top, Width, Height) : RestoreBounds;
         _vm.State.Window = new WindowPlacement(bounds.Left, bounds.Top, bounds.Width, bounds.Height, WindowState == WindowState.Maximized);
         _vm.SaveState();
-        _vm.Dispose();
     }
 
     private async Task SaveThenCloseAsync()
     {
         await _vm.SaveCommand.ExecuteAsync(null);
-        if (!_vm.Session.IsDirty) Close();
+        if (!_vm.Session.IsDirty) { _exiting = true; Close(); }
     }
 }

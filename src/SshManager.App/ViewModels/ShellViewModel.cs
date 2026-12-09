@@ -29,11 +29,13 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         Hosts = new HostsViewModel(Session, State, SaveState, Toast, Dialogs);
         Settings = new SettingsViewModel(State, SaveState, Session, _store.Path, applyTheme);
         Keys = new KeysViewModel(Session, Toast, Dialogs, Hosts);
+        Tunnels = new TunnelsViewModel(Session, State, SaveState, Toast, Dialogs, Hosts);
 
         Pages =
         [
             new NavItem("Hosts", SymbolRegular.Server24, Hosts),
             new NavItem("Keys", SymbolRegular.Key24, Keys),
+            new NavItem("Tunnels", SymbolRegular.ArrowSwap24, Tunnels),
             new NavItem("Settings", SymbolRegular.Settings24, Settings),
         ];
         _selectedPage = Pages[0];
@@ -57,6 +59,20 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     public HostsViewModel Hosts { get; }
     public SettingsViewModel Settings { get; }
     public KeysViewModel Keys { get; }
+    public TunnelsViewModel Tunnels { get; }
+
+    /// <summary>Connect by alias (tray menu, palette). Uses the host list so recents/state update too.</summary>
+    public void ConnectAlias(string alias)
+    {
+        var item = Hosts.Hosts.FirstOrDefault(h => h.CanConnect && h.Alias.Equals(alias, StringComparison.OrdinalIgnoreCase));
+        if (item is not null) Hosts.ConnectCommand.Execute(item);
+    }
+
+    public IReadOnlyList<string> FavoriteAliases
+        => Hosts.Hosts.Where(h => h.IsFavorite).Select(h => h.Alias).ToList();
+
+    public IReadOnlyList<string> RecentAliases
+        => State.Recent.Select(r => r.Alias).Where(a => Hosts.Hosts.Any(h => h.CanConnect && h.Alias.Equals(a, StringComparison.OrdinalIgnoreCase))).ToList();
     public ObservableCollection<NavItem> Pages { get; }
 
     [ObservableProperty] private NavItem _selectedPage;

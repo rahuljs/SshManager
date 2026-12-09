@@ -25,7 +25,8 @@ public partial class App : Application
 
         var window = new MainWindow(new StartupOptions(configPath, Path.GetFullPath(sshDir)));
         MainWindow = window;
-        window.Show();
+        // "--tray" (used by Start with Windows) starts hidden in the notification area.
+        if (!e.Args.Contains("--tray")) window.Show();
     }
 
     private static string? Arg(string[] args, string name)

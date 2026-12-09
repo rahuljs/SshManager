@@ -31,6 +31,43 @@ public sealed partial class SettingsViewModel(
         set { state.Settings.ReviewBeforeSave = value; saveState(); OnPropertyChanged(); }
     }
 
+    public bool CloseToTray
+    {
+        get => state.Settings.CloseToTray;
+        set { state.Settings.CloseToTray = value; saveState(); OnPropertyChanged(); }
+    }
+
+    /// <summary>Set by the window: (enable) → whether the hotkey could be registered.</summary>
+    public Func<bool, bool>? ApplyHotkey { get; set; }
+
+    public bool QuickConnectHotkey
+    {
+        get => state.Settings.QuickConnectHotkey;
+        set
+        {
+            state.Settings.QuickConnectHotkey = value;
+            saveState();
+            OnPropertyChanged();
+            HotkeyUnavailable = value && ApplyHotkey?.Invoke(value) == false;
+            if (!value) ApplyHotkey?.Invoke(false);
+        }
+    }
+
+    [ObservableProperty] private bool _hotkeyUnavailable;
+
+    /// <summary>Opt-in: writes/removes an HKCU Run entry that starts the app in the tray.</summary>
+    public bool StartWithWindows
+    {
+        get => WindowsIntegration.IsStartWithWindowsEnabled();
+        set
+        {
+            WindowsIntegration.SetStartWithWindows(value);
+            state.Settings.StartWithWindows = value;
+            saveState();
+            OnPropertyChanged();
+        }
+    }
+
     public string ConfigPath => session.Main.File.ConfigPath;
     public string SshDirectory => session.SshDirectory;
     public string StatePath => statePath;

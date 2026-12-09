@@ -40,7 +40,8 @@
                 <ui:Button Appearance="Primary" Icon="{ui:SymbolIcon Add24}" Content="New host" Command="{Binding NewHostCommand}"
                            ToolTip="Ctrl+N" Margin="0,0,6,0" />
                 <ui:Button Icon="{ui:SymbolIcon Copy24}" Command="{Binding DuplicateHostCommand}" ToolTip="Duplicate (Ctrl+D)" Margin="0,0,6,0" />
-                <ui:Button Icon="{ui:SymbolIcon Delete24}" Command="{Binding DeleteHostCommand}" ToolTip="Delete (Del) — you can Undo" />
+                <ui:Button Icon="{ui:SymbolIcon Delete24}" Command="{Binding DeleteHostCommand}" ToolTip="Delete (Del) — you can Undo" Margin="0,0,6,0" />
+                <ui:Button Icon="{ui:SymbolIcon ArrowImport24}" Command="{Binding ImportPuttyCommand}" ToolTip="Import PuTTY sessions" />
             </StackPanel>
 
             <Grid>

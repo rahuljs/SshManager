@@ -28,6 +28,34 @@
                 </DockPanel>
             </Border>
 
+            <TextBlock Text="Tray &amp; startup" Style="{StaticResource SectionTitle}" />
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <DockPanel>
+                        <ui:ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding CloseToTray}" />
+                        <StackPanel>
+                            <TextBlock Text="Keep running in the notification area when closed" FontWeight="SemiBold" />
+                            <TextBlock Text="Tunnels keep running; right-click the tray icon to connect or exit." Style="{StaticResource Hint}" />
+                        </StackPanel>
+                    </DockPanel>
+                    <DockPanel Margin="0,14,0,0">
+                        <ui:ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding QuickConnectHotkey}" />
+                        <StackPanel>
+                            <TextBlock Text="Ctrl+Alt+S opens quick connect from anywhere" FontWeight="SemiBold" />
+                            <TextBlock Text="Ctrl+Alt+S is already used by another program." Style="{StaticResource FieldWarning}"
+                                       Visibility="{Binding HotkeyUnavailable, Converter={StaticResource VisibleWhen}}" />
+                        </StackPanel>
+                    </DockPanel>
+                    <DockPanel Margin="0,14,0,0">
+                        <ui:ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding StartWithWindows}" />
+                        <StackPanel>
+                            <TextBlock Text="Start with Windows (in the tray)" FontWeight="SemiBold" />
+                            <TextBlock Text="Adds SSH Manager to your user's startup programs. Off by default." Style="{StaticResource Hint}" />
+                        </StackPanel>
+                    </DockPanel>
+                </StackPanel>
+            </Border>
+
             <TextBlock Text="Files" Style="{StaticResource SectionTitle}" />
             <Border Style="{StaticResource Card}">
                 <StackPanel>

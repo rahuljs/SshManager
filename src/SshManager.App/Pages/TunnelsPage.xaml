@@ -1,0 +1,79 @@
+<UserControl x:Class="SshManager.App.Pages.TunnelsPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:svc="clr-namespace:SshManager.App.Services">
+    <DockPanel>
+        <DockPanel DockPanel.Dock="Top" Margin="4,0,0,12">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <ui:Button Appearance="Primary" Icon="{ui:SymbolIcon Add24}" Content="New tunnel" Command="{Binding AddTunnelCommand}" Margin="0,0,6,0" />
+                <ui:Button Icon="{ui:SymbolIcon Stop24}" Content="Stop all" Command="{Binding StopAllCommand}" />
+            </StackPanel>
+            <StackPanel>
+                <TextBlock Text="Tunnels" FontSize="24" FontWeight="SemiBold" />
+                <TextBlock Style="{StaticResource Hint}"
+                           Text="Port forwards run in the background while SSH Manager is open. Hosts with LocalForward/RemoteForward/DynamicForward lines appear here automatically." />
+            </StackPanel>
+        </DockPanel>
+
+        <Grid>
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center"
+                        Visibility="{Binding IsEmpty, Converter={StaticResource VisibleWhen}}">
+                <ui:SymbolIcon Symbol="ArrowSwap24" FontSize="40" HorizontalAlignment="Center" Opacity="0.6" />
+                <TextBlock Text="No tunnels yet" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,8,0,4" />
+                <TextBlock Text="Add one with New tunnel, or give a host a LocalForward." Style="{StaticResource Hint}" HorizontalAlignment="Center" />
+            </StackPanel>
+
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <ItemsControl ItemsSource="{Binding Tunnels}" Margin="0,0,8,8">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type svc:TunnelRunner}">
+                            <Border Style="{StaticResource Card}" Margin="0,0,0,8">
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <ui:Button Appearance="Primary" Icon="{ui:SymbolIcon Play24}" Content="Start" Margin="0,0,6,0"
+                                                   Command="{Binding DataContext.StartCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                   CommandParameter="{Binding}"
+                                                   Visibility="{Binding IsActive, Converter={StaticResource VisibleWhen}, ConverterParameter=invert}" />
+                                        <ui:Button Icon="{ui:SymbolIcon Stop24}" Content="Stop" Margin="0,0,6,0"
+                                                   Command="{Binding DataContext.StopCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                   CommandParameter="{Binding}"
+                                                   Visibility="{Binding IsActive, Converter={StaticResource VisibleWhen}}" />
+                                        <ui:Button Icon="{ui:SymbolIcon Delete24}" ToolTip="Remove tunnel"
+                                                   Command="{Binding DataContext.RemoveTunnelCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                   CommandParameter="{Binding}"
+                                                   Visibility="{Binding FromConfig, Converter={StaticResource VisibleWhen}, ConverterParameter=invert}" />
+                                    </StackPanel>
+                                    <StackPanel>
+                                        <StackPanel Orientation="Horizontal">
+                                            <Ellipse Width="10" Height="10" Margin="0,0,8,0" VerticalAlignment="Center" x:Name="Dot" Fill="Gray" />
+                                            <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="SemiBold" />
+                                            <Border Margin="8,0,0,0" Padding="6,1" CornerRadius="4" VerticalAlignment="Center"
+                                                    Background="{DynamicResource ControlFillColorTertiaryBrush}"
+                                                    Visibility="{Binding FromConfig, Converter={StaticResource VisibleWhen}}">
+                                                <TextBlock Text="from host config" FontSize="11" />
+                                            </Border>
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding Description}" FontFamily="Cascadia Mono, Consolas" FontSize="12" Margin="18,4,0,0" TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding StatusText}" Style="{StaticResource Hint}" Margin="18,2,0,0" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding Status}" Value="Running">
+                                    <Setter TargetName="Dot" Property="Fill" Value="#2EA043" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Status}" Value="Starting">
+                                    <Setter TargetName="Dot" Property="Fill" Value="#D29922" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Status}" Value="Failed">
+                                    <Setter TargetName="Dot" Property="Fill" Value="#E5534B" />
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </Grid>
+    </DockPanel>
+</UserControl>

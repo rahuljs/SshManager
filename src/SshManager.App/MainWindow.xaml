@@ -19,6 +19,9 @@
         <DataTemplate DataType="{x:Type vm:KeysViewModel}">
             <pages:KeysPage />
         </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:TunnelsViewModel}">
+            <pages:TunnelsPage />
+        </DataTemplate>
         <DataTemplate DataType="{x:Type vm:SettingsViewModel}">
             <pages:SettingsPage />
         </DataTemplate>
