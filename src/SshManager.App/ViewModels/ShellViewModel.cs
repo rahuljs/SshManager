@@ -28,10 +28,12 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         Session = new ConfigSession(options.ConfigPath, options.SshDirectory, new OpenSshCli());
         Hosts = new HostsViewModel(Session, State, SaveState, Toast, Dialogs);
         Settings = new SettingsViewModel(State, SaveState, Session, _store.Path, applyTheme);
+        Keys = new KeysViewModel(Session, Toast, Dialogs, Hosts);
 
         Pages =
         [
             new NavItem("Hosts", SymbolRegular.Server24, Hosts),
+            new NavItem("Keys", SymbolRegular.Key24, Keys),
             new NavItem("Settings", SymbolRegular.Settings24, Settings),
         ];
         _selectedPage = Pages[0];
@@ -54,6 +56,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     public DialogService Dialogs { get; } = new();
     public HostsViewModel Hosts { get; }
     public SettingsViewModel Settings { get; }
+    public KeysViewModel Keys { get; }
     public ObservableCollection<NavItem> Pages { get; }
 
     [ObservableProperty] private NavItem _selectedPage;

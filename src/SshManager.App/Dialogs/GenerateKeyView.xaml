@@ -1,0 +1,24 @@
+<UserControl x:Class="SshManager.App.Dialogs.GenerateKeyView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             Width="460">
+    <StackPanel>
+        <TextBlock Text="Type" Margin="0,0,0,4" />
+        <ComboBox ItemsSource="{Binding Types}" SelectedItem="{Binding Type}" />
+        <TextBlock Style="{StaticResource Hint}" Margin="0,3,0,0" Text="ed25519 is recommended; rsa (4096-bit) only for old servers." />
+
+        <TextBlock Text="File name (in your .ssh folder)" Margin="0,12,0,4" />
+        <ui:TextBox Text="{Binding FileName, UpdateSourceTrigger=PropertyChanged}" />
+
+        <TextBlock Text="Comment" Margin="0,12,0,4" />
+        <ui:TextBox Text="{Binding Comment, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="helps you recognise the key on servers" />
+
+        <CheckBox Content="Protect with a passphrase" IsChecked="{Binding UsePassphrase}" Margin="0,14,0,0" />
+        <TextBlock Style="{StaticResource Hint}" Margin="28,0,0,0"
+                   Text="You type it in a terminal window; SSH Manager never sees it." />
+
+        <TextBlock Text="Use it for host (optional)" Margin="0,12,0,4" />
+        <ComboBox ItemsSource="{Binding Hosts}" SelectedItem="{Binding AssignToHost}" />
+    </StackPanel>
+</UserControl>
