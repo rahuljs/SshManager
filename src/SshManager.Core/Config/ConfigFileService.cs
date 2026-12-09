@@ -18,8 +18,11 @@ public sealed class ConfigFileService
         ConfigPath = Path.GetFullPath(configPath ?? DefaultPath);
     }
 
-    public static string SshDirectory => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".ssh");
-    public static string DefaultPath => Path.Combine(SshDirectory, "config");
+    public static string DefaultSshDirectory => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".ssh");
+    public static string DefaultPath => Path.Combine(DefaultSshDirectory, "config");
+
+    /// <summary>Text as last loaded or saved; compare with the document to know if it is dirty.</summary>
+    public string SavedText { get; private set; } = "";
 
     public string ConfigPath { get; }
     public string Directory => Path.GetDirectoryName(ConfigPath)!;
@@ -32,13 +35,15 @@ public sealed class ConfigFileService
         if (!File.Exists(ConfigPath))
         {
             _loadedWriteTimeUtc = null;
+            SavedText = "";
             return SshConfigDocument.Parse("");
         }
 
         var bytes = File.ReadAllBytes(ConfigPath);
         _loadedWriteTimeUtc = File.GetLastWriteTimeUtc(ConfigPath);
         // GetString keeps a BOM as U+FEFF, which the document preserves.
-        return SshConfigDocument.Parse(Encoding.UTF8.GetString(bytes));
+        SavedText = Encoding.UTF8.GetString(bytes);
+        return SshConfigDocument.Parse(SavedText);
     }
 
     public bool ChangedOnDisk()
@@ -54,7 +59,8 @@ public sealed class ConfigFileService
 
         System.IO.Directory.CreateDirectory(Directory);
         var temp = ConfigPath + ".sshmanager.tmp";
-        await File.WriteAllTextAsync(temp, doc.ToText(), new UTF8Encoding(false));
+        var text = doc.ToText();
+        await File.WriteAllTextAsync(temp, text, new UTF8Encoding(false));
 
         try
         {
@@ -68,6 +74,7 @@ public sealed class ConfigFileService
             else File.Move(temp, ConfigPath);
 
             _loadedWriteTimeUtc = File.GetLastWriteTimeUtc(ConfigPath);
+            SavedText = text;
             return new SaveResult(true, null, backup);
         }
         finally
@@ -80,7 +87,7 @@ public sealed class ConfigFileService
     public async Task<string> WritePreviewAsync(SshConfigDocument doc)
     {
         System.IO.Directory.CreateDirectory(Directory);
-        var path = ConfigPath + ".sshmanager-preview.tmp";
+        var path = $"{ConfigPath}.sshmanager-preview-{Guid.NewGuid():N}.tmp"; // unique: tests can run in parallel
         await File.WriteAllTextAsync(path, doc.ToText(), new UTF8Encoding(false));
         return path;
     }

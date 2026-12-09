@@ -1,0 +1,46 @@
+<UserControl x:Class="SshManager.App.Dialogs.ReviewChangesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:diff="clr-namespace:SshManager.Core.Diff;assembly=SshManager.Core">
+    <DockPanel Width="760">
+        <TextBlock DockPanel.Dock="Top" Margin="0,0,0,10" TextWrapping="Wrap"
+                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                   Text="These lines will change. A timestamped backup is made before the file is replaced." />
+        <ScrollViewer MaxHeight="480" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
+            <ItemsControl ItemsSource="{Binding}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel Margin="0,0,0,12">
+                            <TextBlock Text="{Binding FileName}" FontWeight="SemiBold" Margin="0,0,0,4" />
+                            <Border CornerRadius="6" BorderThickness="1" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
+                                <ItemsControl ItemsSource="{Binding Lines}" Margin="0,4">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type diff:DiffLine}">
+                                            <Border x:Name="Row" Padding="8,1">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="{Binding Prefix}" Width="16" FontFamily="Consolas" />
+                                                    <TextBlock Text="{Binding Text}" FontFamily="Consolas" />
+                                                </StackPanel>
+                                            </Border>
+                                            <DataTemplate.Triggers>
+                                                <DataTrigger Binding="{Binding Kind}" Value="Added">
+                                                    <Setter TargetName="Row" Property="Background" Value="#332EA043" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding Kind}" Value="Removed">
+                                                    <Setter TargetName="Row" Property="Background" Value="#33E5534B" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding Kind}" Value="Gap">
+                                                    <Setter TargetName="Row" Property="Opacity" Value="0.5" />
+                                                </DataTrigger>
+                                            </DataTemplate.Triggers>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </Border>
+                        </StackPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

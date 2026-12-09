@@ -3,48 +3,104 @@ using SshManager.Core.Config;
 
 namespace SshManager.App.ViewModels;
 
-/// <summary>One row in the host list.</summary>
-public sealed class HostItemViewModel(ConfigBlock block) : ObservableObject
-{
-    public ConfigBlock Block { get; private set; } = block;
+public enum HostStatus { Unknown, Testing, Ok, Failed }
 
+/// <summary>One row in the host list.</summary>
+public sealed partial class HostItemViewModel : ObservableObject
+{
+    private readonly HostsViewModel _owner;
+
+    public HostItemViewModel(ConfigBlock block, int order, HostsViewModel owner)
+    {
+        Block = block;
+        Order = order;
+        _owner = owner;
+        LoadStatus();
+    }
+
+    public ConfigBlock Block { get; }
+    public int Order { get; }
+
+    [ObservableProperty] private HostStatus _status;
+    [ObservableProperty] private string _statusText = "Not tested yet";
+
+    public string Alias => Block.Alias;
     public string Title => Block.IsMatch ? "Match " + Block.Patterns : Block.Patterns;
+    public string Initial => Block.IsWildcard ? "*" : Alias.Length > 0 ? Alias[..1].ToUpperInvariant() : "?";
 
     public string Subtitle
     {
         get
         {
-            if (Block.IsMatch) return "conditional block (edit in Raw tab)";
-            var host = Block.Get("HostName") ?? (Block.IsWildcard ? "defaults for matching hosts" : Block.Alias);
+            if (Block.IsMatch) return "Conditional block — edit in Raw";
+            var host = Block.Get("HostName") ?? (Block.IsWildcard ? "Defaults for matching hosts" : Block.Alias);
             var user = Block.Get("User");
             var port = Block.Get("Port");
             return (user is null ? "" : user + "@") + host + (port is null ? "" : ":" + port);
         }
     }
 
-    public string Group => Block.Group ?? (Block.IsWildcard ? "Defaults & patterns" : "Ungrouped");
-
+    public bool IsFavorite => !Block.IsWildcard && _owner.State.IsFavorite(Alias);
+    public bool IsModified => _owner.Session.IsBlockModified(Block);
     public bool CanConnect => !Block.IsWildcard;
+
+    /// <summary>File name when the host lives in an Include'd file, otherwise null.</summary>
+    public string? SourceName
+    {
+        get
+        {
+            var source = _owner.Session.TrySourceOf(Block);
+            return source is null || source.IsMain ? null : source.DisplayName;
+        }
+    }
+
+    public string GroupKey => IsFavorite ? "★ Favourites"
+        : Block.Group ?? (Block.IsWildcard ? "Defaults & patterns" : "Ungrouped");
+
+    public int GroupOrder => IsFavorite ? 0 : Block.Group is not null ? 1 : Block.IsWildcard ? 3 : 2;
 
     public bool Matches(string search)
     {
         if (string.IsNullOrWhiteSpace(search)) return true;
+        var q = search.Trim();
         return Contains(Block.Patterns) || Contains(Block.Get("HostName")) || Contains(Block.Get("User")) || Contains(Block.Group);
 
-        bool Contains(string? s) => s?.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase) == true;
+        bool Contains(string? s) => s?.Contains(q, StringComparison.OrdinalIgnoreCase) == true;
     }
 
-    public void Replace(ConfigBlock block)
+    public void SetTesting()
     {
-        Block = block;
-        Refresh();
+        Status = HostStatus.Testing;
+        StatusText = "Testing…";
+    }
+
+    public void LoadStatus()
+    {
+        if (Block.IsWildcard) { Status = HostStatus.Unknown; StatusText = ""; return; }
+        if (_owner.State.LastTests.TryGetValue(Alias, out var test))
+        {
+            Status = test.Success ? HostStatus.Ok : HostStatus.Failed;
+            StatusText = $"{(test.Success ? "Connected" : "Failed")} {test.When:g}" +
+                         (test.Success ? "" : "\n" + test.Message);
+        }
+        else
+        {
+            Status = HostStatus.Unknown;
+            StatusText = "Not tested yet";
+        }
     }
 
     public void Refresh()
     {
+        OnPropertyChanged(nameof(Alias));
         OnPropertyChanged(nameof(Title));
+        OnPropertyChanged(nameof(Initial));
         OnPropertyChanged(nameof(Subtitle));
-        OnPropertyChanged(nameof(Group));
+        OnPropertyChanged(nameof(IsFavorite));
+        OnPropertyChanged(nameof(IsModified));
         OnPropertyChanged(nameof(CanConnect));
+        OnPropertyChanged(nameof(GroupKey));
+        OnPropertyChanged(nameof(GroupOrder));
+        if (Status != HostStatus.Testing) LoadStatus();
     }
 }

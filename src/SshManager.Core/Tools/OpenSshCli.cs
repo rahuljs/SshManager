@@ -93,19 +93,48 @@ public sealed class OpenSshCli
         var sshArgs = new List<string>();
         if (configPath is not null) { sshArgs.Add("-F"); sshArgs.Add(configPath); }
         sshArgs.Add(alias);
+        RunInTerminal(alias, SshPath, sshArgs);
+    }
 
+    /// <summary>
+    /// Runs any program in a visible terminal tab so the user can answer prompts (passwords,
+    /// passphrases) themselves; nothing typed there passes through this app.
+    /// </summary>
+    public void RunInTerminal(string title, string exe, IEnumerable<string> args, bool keepOpen = false)
+    {
+        var argList = args.ToList();
         try
         {
             var wt = new ProcessStartInfo("wt.exe") { UseShellExecute = false };
-            foreach (var a in new[] { "new-tab", "--title", alias, SshPath }.Concat(sshArgs)) wt.ArgumentList.Add(a);
+            var command = keepOpen
+                ? new[] { "cmd.exe", "/k", exe }.Concat(argList)
+                : new[] { exe }.Concat(argList);
+            foreach (var a in new[] { "new-tab", "--title", title }.Concat(command)) wt.ArgumentList.Add(a);
             Process.Start(wt);
         }
         catch (Win32Exception)
         {
-            var quoted = string.Join(" ", sshArgs.Select(Quote));
-            Process.Start(new ProcessStartInfo("cmd.exe", $"/k \"{Quote(SshPath)} {quoted}\"") { UseShellExecute = true });
+            var quoted = string.Join(" ", argList.Select(Quote));
+            Process.Start(new ProcessStartInfo("cmd.exe", $"/k \"{Quote(exe)} {quoted}\"") { UseShellExecute = true });
         }
     }
 
-    private static string Quote(string s) => s.Contains(' ') ? $"\"{s}\"" : s;
+    /// <summary>Starts a hidden, long-running ssh (used for tunnels). Caller owns the process.</summary>
+    public Process StartHidden(IEnumerable<string> args)
+    {
+        var psi = new ProcessStartInfo(SshPath)
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+        };
+        foreach (var a in args) psi.ArgumentList.Add(a);
+        var process = Process.Start(psi) ?? throw new InvalidOperationException("Could not start ssh.");
+        process.StandardInput.Close();
+        return process;
+    }
+
+    public static string Quote(string s) => s.Contains(' ') || s.Length == 0 ? $"\"{s}\"" : s;
 }

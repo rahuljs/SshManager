@@ -1,0 +1,90 @@
+using System.Text.Json;
+using SshManager.Core.Tunnels;
+
+namespace SshManager.Core.State;
+
+public sealed record RecentEntry(string Alias, DateTime When);
+public sealed record TestRecord(bool Success, DateTime When, string Message);
+public sealed record WindowPlacement(double Left, double Top, double Width, double Height, bool Maximized);
+
+public sealed class AppSettings
+{
+    public bool ReviewBeforeSave { get; set; } = true;
+
+    /// <summary>"System", "Light" or "Dark".</summary>
+    public string Theme { get; set; } = "System";
+    public bool CloseToTray { get; set; }
+    public bool StartWithWindows { get; set; }
+    public bool QuickConnectHotkey { get; set; } = true;
+}
+
+/// <summary>UI state kept in %APPDATA%\SshManager\state.json — never in the ssh config.</summary>
+public sealed class AppState
+{
+    public List<string> Favorites { get; set; } = new();
+    public List<RecentEntry> Recent { get; set; } = new();
+    public Dictionary<string, TestRecord> LastTests { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public WindowPlacement? Window { get; set; }
+    public double HostListWidth { get; set; } = 320;
+    public string? LastSelectedHost { get; set; }
+    public List<TunnelSpec> Tunnels { get; set; } = new();
+    public AppSettings Settings { get; set; } = new();
+
+    public bool IsFavorite(string alias) => Favorites.Contains(alias, StringComparer.OrdinalIgnoreCase);
+
+    public void ToggleFavorite(string alias)
+    {
+        if (IsFavorite(alias)) Favorites.RemoveAll(a => a.Equals(alias, StringComparison.OrdinalIgnoreCase));
+        else Favorites.Add(alias);
+    }
+
+    public void AddRecent(string alias, int keep = 8)
+    {
+        Recent.RemoveAll(r => r.Alias.Equals(alias, StringComparison.OrdinalIgnoreCase));
+        Recent.Insert(0, new RecentEntry(alias, DateTime.Now));
+        if (Recent.Count > keep) Recent.RemoveRange(keep, Recent.Count - keep);
+    }
+
+    /// <summary>Keeps favourites, recents and test results attached to a host after a rename.</summary>
+    public void RenameAlias(string oldAlias, string newAlias)
+    {
+        if (string.Equals(oldAlias, newAlias, StringComparison.OrdinalIgnoreCase)) return;
+        for (int i = 0; i < Favorites.Count; i++)
+            if (Favorites[i].Equals(oldAlias, StringComparison.OrdinalIgnoreCase)) Favorites[i] = newAlias;
+        for (int i = 0; i < Recent.Count; i++)
+            if (Recent[i].Alias.Equals(oldAlias, StringComparison.OrdinalIgnoreCase)) Recent[i] = Recent[i] with { Alias = newAlias };
+        if (LastTests.Remove(oldAlias, out var test)) LastTests[newAlias] = test;
+    }
+}
+
+public sealed class AppStateStore(string? path = null)
+{
+    private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
+
+    public string Path { get; } = path ?? System.IO.Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SshManager", "state.json");
+
+    public AppState Load()
+    {
+        try
+        {
+            if (!File.Exists(Path)) return new AppState();
+            var state = JsonSerializer.Deserialize<AppState>(File.ReadAllText(Path), Options) ?? new AppState();
+            // Dictionary comparer is not serialized; restore case-insensitive lookups.
+            state.LastTests = new Dictionary<string, TestRecord>(state.LastTests, StringComparer.OrdinalIgnoreCase);
+            return state;
+        }
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
+        {
+            return new AppState(); // a broken state file must never stop the app
+        }
+    }
+
+    public void Save(AppState state)
+    {
+        Directory.CreateDirectory(System.IO.Path.GetDirectoryName(Path)!);
+        var temp = Path + ".tmp";
+        File.WriteAllText(temp, JsonSerializer.Serialize(state, Options));
+        File.Move(temp, Path, overwrite: true);
+    }
+}

@@ -1,0 +1,11 @@
+<?xml version="1.0"?>
+<SyntaxDefinition name="SshConfig" xmlns="http://icsharpcode.net/sharpdevelop/syntaxdefinition/2008">
+  <Color name="Comment" foreground="#6A9955" fontStyle="italic" />
+  <Color name="Header" foreground="#C586C0" fontWeight="bold" />
+  <Color name="Keyword" foreground="#3B8EEA" />
+  <RuleSet ignoreCase="true">
+    <Span color="Comment" begin="\#" />
+    <Rule color="Header">^\s*(Host|Match)\b</Rule>
+    <Rule color="Keyword">^\s*[A-Za-z]+</Rule>
+  </RuleSet>
+</SyntaxDefinition>

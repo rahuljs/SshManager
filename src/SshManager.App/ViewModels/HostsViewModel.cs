@@ -1,0 +1,388 @@
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.IO;
+using System.Windows;
+using System.Windows.Data;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using SshManager.App.Dialogs;
+using SshManager.App.Services;
+using SshManager.Core.Config;
+using SshManager.Core.Keys;
+using SshManager.Core.State;
+
+namespace SshManager.App.ViewModels;
+
+public sealed partial class HostsViewModel : ObservableObject
+{
+    private readonly ToastService _toast;
+    private readonly DialogService _dialogs;
+    private readonly Action _saveState;
+
+    public HostsViewModel(ConfigSession session, AppState state, Action saveState, ToastService toast, DialogService dialogs)
+    {
+        Session = session;
+        State = state;
+        _saveState = saveState;
+        _toast = toast;
+        _dialogs = dialogs;
+        _hostListWidth = new GridLength(Math.Clamp(state.HostListWidth, 220, 700));
+
+        HostsView = CollectionViewSource.GetDefaultView(Hosts);
+        HostsView.Filter = o => o is HostItemViewModel h && h.Matches(SearchText);
+        HostsView.GroupDescriptions.Add(new PropertyGroupDescription(nameof(HostItemViewModel.GroupKey)));
+        HostsView.SortDescriptions.Add(new SortDescription(nameof(HostItemViewModel.GroupOrder), ListSortDirection.Ascending));
+        HostsView.SortDescriptions.Add(new SortDescription(nameof(HostItemViewModel.GroupKey), ListSortDirection.Ascending));
+        HostsView.SortDescriptions.Add(new SortDescription(nameof(HostItemViewModel.Order), ListSortDirection.Ascending));
+        if (HostsView is ICollectionViewLiveShaping live)
+        {
+            live.IsLiveGrouping = true;
+            live.IsLiveSorting = true;
+            foreach (var p in new[] { nameof(HostItemViewModel.GroupKey), nameof(HostItemViewModel.GroupOrder) })
+            {
+                live.LiveGroupingProperties.Add(p);
+                live.LiveSortingProperties.Add(p);
+            }
+        }
+
+        session.Reloaded += (_, _) => Rebuild();
+        session.Changed += (_, _) => OnSessionChanged();
+    }
+
+    public ConfigSession Session { get; }
+    public AppState State { get; }
+
+    public ObservableCollection<HostItemViewModel> Hosts { get; } = new();
+    public ICollectionView HostsView { get; }
+    public ObservableCollection<HostItemViewModel> RecentHosts { get; } = new();
+    public ObservableCollection<string> KeyFiles { get; } = new();
+    public ObservableCollection<string> Groups { get; } = new();
+
+    [ObservableProperty] private string _searchText = "";
+    [ObservableProperty] private HostItemViewModel? _selectedHost;
+    [ObservableProperty] private HostEditorViewModel? _editor;
+    [ObservableProperty] private string _rawText = "";
+    [ObservableProperty] private string _effectiveConfig = "";
+    [ObservableProperty] private bool _noResults;
+    [ObservableProperty] private bool _selectedIsModified;
+    [ObservableProperty] private GridLength _hostListWidth;
+
+    public bool IsConfigEmpty => Hosts.Count == 0;
+    public bool HasRecent => RecentHosts.Count > 0;
+
+    /// <summary>Raised for Ctrl+F so the view can focus its search box.</summary>
+    public event EventHandler? FocusSearchRequested;
+    public void RequestSearchFocus() => FocusSearchRequested?.Invoke(this, EventArgs.Empty);
+
+    partial void OnHostListWidthChanged(GridLength value)
+    {
+        if (value.IsAbsolute) State.HostListWidth = value.Value;
+    }
+
+    partial void OnSearchTextChanged(string value)
+    {
+        HostsView.Refresh();
+        UpdateNoResults();
+    }
+
+    partial void OnSelectedHostChanged(HostItemViewModel? value)
+    {
+        Editor = value is null ? null : CreateEditor(value.Block);
+        RawText = value is null ? "" : SourceDoc(value.Block).BlockToText(value.Block, "\r\n");
+        EffectiveConfig = "";
+        SelectedIsModified = value is not null && value.IsModified && Session.HasSavedVersion(value.Block);
+        if (value is not null && !value.Block.IsWildcard) State.LastSelectedHost = value.Alias;
+        NotifyCommands();
+    }
+
+    private HostEditorViewModel CreateEditor(ConfigBlock block)
+        => new(block, SourceDoc(block).NewLine, new EditorContext(
+            Session.SshDirectory,
+            (alias, except) => Session.AliasTaken(alias, except),
+            alias => Session.AliasTaken(alias, null),
+            () => Session.Commit(),
+            (oldAlias, newAlias) => { State.RenameAlias(oldAlias, newAlias); _saveState(); }));
+
+    private SshConfigDocument SourceDoc(ConfigBlock block) => Session.SourceOf(block).Document;
+
+    // ---------- list maintenance ----------
+
+    /// <summary>Recreates every row from the documents (after load, undo, redo or structural edits).</summary>
+    public void Rebuild(ConfigBlock? select = null)
+    {
+        var selectedTitle = SelectedHost?.Title;
+        Hosts.Clear();
+        int order = 0;
+        foreach (var (_, block) in Session.AllBlocks) Hosts.Add(new HostItemViewModel(block, order++, this));
+
+        ReloadKeys();
+        RefreshGroups();
+        RefreshRecent();
+        OnPropertyChanged(nameof(IsConfigEmpty));
+
+        SelectedHost = (select is null ? null : Hosts.FirstOrDefault(h => h.Block == select))
+                       ?? Hosts.FirstOrDefault(h => h.Title == selectedTitle)
+                       ?? Hosts.FirstOrDefault(h => h.Alias.Equals(State.LastSelectedHost, StringComparison.OrdinalIgnoreCase))
+                       ?? Hosts.FirstOrDefault(h => !h.Block.IsWildcard)
+                       ?? Hosts.FirstOrDefault();
+        UpdateNoResults();
+    }
+
+    private void OnSessionChanged()
+    {
+        // After a structural edit (delete, raw apply…) some rows point at removed blocks;
+        // the caller rebuilds the list right after, so skip the refresh until then.
+        if (Hosts.Any(h => Session.TrySourceOf(h.Block) is null)) return;
+
+        foreach (var h in Hosts) h.Refresh();
+        if (SelectedHost is not null)
+        {
+            RawText = SourceDoc(SelectedHost.Block).BlockToText(SelectedHost.Block, "\r\n");
+            SelectedIsModified = SelectedHost.IsModified && Session.HasSavedVersion(SelectedHost.Block);
+        }
+        RefreshGroups();
+        RefreshRecent();
+    }
+
+    public void ReloadKeys()
+    {
+        KeyFiles.Clear();
+        foreach (var key in KeyLocator.ListPrivateKeys(Session.SshDirectory)) KeyFiles.Add(key);
+    }
+
+    private void RefreshGroups()
+    {
+        var groups = Hosts.Select(h => h.Block.Group).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(g => g).ToList();
+        if (groups.SequenceEqual(Groups)) return;
+        Groups.Clear();
+        foreach (var g in groups) Groups.Add(g);
+    }
+
+    private void RefreshRecent()
+    {
+        RecentHosts.Clear();
+        foreach (var r in State.Recent)
+        {
+            var item = Hosts.FirstOrDefault(h => h.CanConnect && h.Alias.Equals(r.Alias, StringComparison.OrdinalIgnoreCase));
+            if (item is not null && RecentHosts.Count < 6) RecentHosts.Add(item);
+        }
+        OnPropertyChanged(nameof(HasRecent));
+    }
+
+    private void UpdateNoResults() => NoResults = Hosts.Count > 0 && !HostsView.Cast<object>().Any();
+
+    private HostItemViewModel? Target(HostItemViewModel? item) => item ?? SelectedHost;
+
+    private void NotifyCommands()
+    {
+        DuplicateHostCommand.NotifyCanExecuteChanged();
+        DeleteHostCommand.NotifyCanExecuteChanged();
+        ConnectCommand.NotifyCanExecuteChanged();
+        TestCommand.NotifyCanExecuteChanged();
+        ResolveEffectiveCommand.NotifyCanExecuteChanged();
+        ApplyRawCommand.NotifyCanExecuteChanged();
+        DiscardHostChangesCommand.NotifyCanExecuteChanged();
+    }
+
+    // ---------- CRUD ----------
+
+    [RelayCommand]
+    private async Task NewHostAsync()
+    {
+        var model = new NewHostModel(KeyFiles.ToList(), Groups.ToList()) { Group = SelectedHost?.Block.Group ?? "" };
+        bool ok = _dialogs.ShowForm("New host", new NewHostView { DataContext = model }, "Add host",
+            () => model.Validate(a => Session.AliasTaken(a, null)));
+        if (!ok) return;
+
+        var doc = Session.Main.Document;
+        var block = doc.AddHost(model.Alias.Trim(), string.IsNullOrWhiteSpace(model.Group) ? null : model.Group);
+        block.Set("HostName", model.HostName, doc.NewLine);
+        block.Set("User", model.User, doc.NewLine);
+        block.Set("Port", model.Port, doc.NewLine);
+        block.Set("IdentityFile", model.IdentityFile, doc.NewLine);
+        Session.Commit();
+        SearchText = "";
+        Rebuild(block);
+        _toast.Success($"Added {block.Alias}. Save to write it to the config.");
+
+        if (model.TestAfterAdding && SelectedHost is { } item) await TestAsync(item);
+    }
+
+    private bool CanEditStructure(HostItemViewModel? item) => Target(item) is not null;
+    private bool CanDuplicate(HostItemViewModel? item) => Target(item) is { Block.IsMatch: false };
+
+    [RelayCommand(CanExecute = nameof(CanDuplicate))]
+    private void DuplicateHost(HostItemViewModel? item)
+    {
+        var source = Target(item)!.Block;
+        var alias = UniqueAlias(source.Alias + "-copy");
+        var copy = SourceDoc(source).Duplicate(source, alias);
+        Session.Commit();
+        Rebuild(copy);
+        _toast.Success($"Duplicated as {alias}.");
+    }
+
+    [RelayCommand(CanExecute = nameof(CanEditStructure))]
+    private void DeleteHost(HostItemViewModel? item)
+    {
+        var target = Target(item)!;
+        int index = Hosts.IndexOf(target);
+        SourceDoc(target.Block).Remove(target.Block);
+        Session.Commit();
+        int historyPoint = Session.HistoryIndex;
+
+        Rebuild();
+        if (Hosts.Count > 0) SelectedHost = Hosts[Math.Clamp(index, 0, Hosts.Count - 1)];
+
+        _toast.Show($"Deleted {target.Title}. Not saved yet.", ToastKind.Info, "Undo", () =>
+        {
+            if (Session.HistoryIndex == historyPoint) Session.Undo();
+            else _toast.Warning("Other edits were made since; use Ctrl+Z to step back.");
+        }, seconds: 8);
+    }
+
+    [RelayCommand(CanExecute = nameof(HasSelection))]
+    private void ApplyRaw()
+    {
+        var item = SelectedHost!;
+        try
+        {
+            var block = SourceDoc(item.Block).ReplaceBlock(item.Block, RawText);
+            Session.Commit();
+            Rebuild(block);
+            _toast.Success("Raw text applied.");
+        }
+        catch (FormatException ex)
+        {
+            _dialogs.Info("Cannot apply", ex.Message);
+        }
+    }
+
+    private bool HasSelection() => SelectedHost is not null;
+    private bool HasEditableSelection() => SelectedHost is { Block.IsMatch: false };
+
+    private bool CanDiscard() => SelectedHost is not null && SelectedIsModified;
+
+    [RelayCommand(CanExecute = nameof(CanDiscard))]
+    private void DiscardHostChanges()
+    {
+        var restored = Session.DiscardBlock(SelectedHost!.Block);
+        if (restored is null)
+        {
+            _toast.Warning("This host is new or renamed since the last save; use Undo or Delete instead.");
+            return;
+        }
+        Rebuild(restored);
+        _toast.Success("Changes to this host discarded.");
+    }
+
+    partial void OnSelectedIsModifiedChanged(bool value) => DiscardHostChangesCommand.NotifyCanExecuteChanged();
+
+    private string UniqueAlias(string baseAlias)
+    {
+        var alias = baseAlias;
+        for (int n = 2; Session.AliasTaken(alias, null); n++) alias = $"{baseAlias}-{n}";
+        return alias;
+    }
+
+    // ---------- ssh actions ----------
+
+    private bool CanUseSsh(HostItemViewModel? item) => Target(item) is { CanConnect: true };
+
+    [RelayCommand(CanExecute = nameof(CanUseSsh))]
+    private void Connect(HostItemViewModel? item)
+    {
+        var target = Target(item)!;
+        Session.Cli.OpenInTerminal(target.Alias, Session.SshFlagPath);
+        State.AddRecent(target.Alias);
+        _saveState();
+        RefreshRecent();
+        if (Session.IsDirty) _toast.Warning("Connected using the saved file — save to use your latest edits.");
+    }
+
+    [RelayCommand(CanExecute = nameof(CanUseSsh))]
+    private async Task TestAsync(HostItemViewModel? item)
+    {
+        var target = Target(item)!;
+        var alias = target.Alias;
+        target.SetTesting();
+        string? preview = null;
+        try
+        {
+            preview = await Session.WritePreviewAsync();
+            var result = await Session.Cli.TestConnectionAsync(alias, preview);
+            var message = FirstLine(result.Message);
+            State.LastTests[alias] = new TestRecord(result.Success, DateTime.Now, result.Success ? "" : message);
+            _saveState();
+
+            if (result.Success) _toast.Success($"{alias}: connected and logged in with your key.");
+            else _toast.Error($"{alias}: {message}");
+        }
+        catch (Exception ex)
+        {
+            _toast.Error($"{alias}: {ex.Message}");
+        }
+        finally
+        {
+            DeleteQuietly(preview);
+            target.LoadStatus();
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(HasEditableSelection))]
+    private async Task ResolveEffectiveAsync()
+    {
+        string? preview = null;
+        try
+        {
+            preview = await Session.WritePreviewAsync();
+            var result = await Session.Cli.EffectiveConfigAsync(SelectedHost!.Alias, preview);
+            EffectiveConfig = result.Success ? result.StdOut : "ssh -G failed:\n" + result.Message;
+        }
+        finally
+        {
+            DeleteQuietly(preview);
+        }
+    }
+
+    [RelayCommand]
+    private void CopySshCommand(HostItemViewModel? item)
+    {
+        var target = Target(item);
+        if (target is null) return;
+        var flag = Session.SshFlagPath is null ? "" : $"-F \"{Session.SshFlagPath}\" ";
+        Clipboard.SetText($"ssh {flag}{target.Alias}");
+        _toast.Success("Copied: ssh " + target.Alias);
+    }
+
+    [RelayCommand]
+    private void CopyHostName(HostItemViewModel? item)
+    {
+        var target = Target(item);
+        if (target is null) return;
+        var host = target.Block.Get("HostName") ?? target.Alias;
+        Clipboard.SetText(host);
+        _toast.Success("Copied: " + host);
+    }
+
+    [RelayCommand]
+    private void ToggleFavorite(HostItemViewModel? item)
+    {
+        var target = Target(item);
+        if (target is null || target.Block.IsWildcard) return;
+        State.ToggleFavorite(target.Alias);
+        _saveState();
+        target.Refresh();
+    }
+
+    [RelayCommand]
+    private void ClearSearch() => SearchText = "";
+
+    private static string FirstLine(string text)
+        => text.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l.Trim()).FirstOrDefault(l => l.Length > 0) ?? "failed";
+
+    private static void DeleteQuietly(string? path)
+    {
+        try { if (path is not null && File.Exists(path)) File.Delete(path); } catch (IOException) { }
+    }
+}

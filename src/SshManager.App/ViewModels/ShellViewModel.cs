@@ -1,0 +1,263 @@
+using System.Collections.ObjectModel;
+using System.IO;
+using System.Windows;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using SshManager.App.Services;
+using SshManager.Core.Config;
+using SshManager.Core.Diff;
+using SshManager.Core.State;
+using SshManager.Core.Tools;
+using Wpf.Ui.Controls;
+
+namespace SshManager.App.ViewModels;
+
+public sealed record StartupOptions(string? ConfigPath, string SshDirectory);
+
+public sealed record NavItem(string Title, SymbolRegular Icon, object Page);
+
+/// <summary>Window-level state: navigation, save/undo, external changes, quick-connect palette.</summary>
+public sealed partial class ShellViewModel : ObservableObject, IDisposable
+{
+    private readonly AppStateStore _store = new();
+    private FileSystemWatcher? _watcher;
+
+    public ShellViewModel(StartupOptions options, Action<string> applyTheme)
+    {
+        State = _store.Load();
+        Session = new ConfigSession(options.ConfigPath, options.SshDirectory, new OpenSshCli());
+        Hosts = new HostsViewModel(Session, State, SaveState, Toast, Dialogs);
+        Settings = new SettingsViewModel(State, SaveState, Session, _store.Path, applyTheme);
+
+        Pages =
+        [
+            new NavItem("Hosts", SymbolRegular.Server24, Hosts),
+            new NavItem("Settings", SymbolRegular.Settings24, Settings),
+        ];
+        _selectedPage = Pages[0];
+
+        Session.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ConfigSession.IsDirty)) OnPropertyChanged(nameof(WindowTitle));
+            UndoCommand.NotifyCanExecuteChanged();
+            RedoCommand.NotifyCanExecuteChanged();
+        };
+
+        Session.Load();
+        Settings.RefreshPaths();
+        StartWatching();
+    }
+
+    public AppState State { get; }
+    public ConfigSession Session { get; }
+    public ToastService Toast { get; } = new();
+    public DialogService Dialogs { get; } = new();
+    public HostsViewModel Hosts { get; }
+    public SettingsViewModel Settings { get; }
+    public ObservableCollection<NavItem> Pages { get; }
+
+    [ObservableProperty] private NavItem _selectedPage;
+    [ObservableProperty] private bool _externalChange;
+    [ObservableProperty] private bool _isSaving;
+
+    public string WindowTitle => "SSH Manager" + (Session.IsDirty ? "  •  unsaved changes" : "");
+
+    public void ShowHosts() => SelectedPage = Pages[0];
+
+    public void SaveState()
+    {
+        try { _store.Save(State); }
+        catch (IOException) { /* state is a convenience; never block the user on it */ }
+    }
+
+    // ---------- save / undo ----------
+
+    [RelayCommand]
+    private async Task SaveAsync()
+    {
+        if (!Session.IsDirty)
+        {
+            Toast.Show("Nothing to save.");
+            return;
+        }
+
+        if (State.Settings.ReviewBeforeSave)
+        {
+            var diffs = Session.Sources.Where(s => s.IsDirty)
+                .Select(s => new FileDiff(s.File.ConfigPath, TextDiff.Compute(s.File.SavedText, s.Document.ToText())))
+                .ToList();
+            if (!Dialogs.ReviewChanges(diffs)) return;
+        }
+
+        bool force = false;
+        if (Session.ChangedOnDisk())
+        {
+            if (!Dialogs.Confirm("Config changed on disk",
+                    "Another program changed the config since it was loaded.\n\nOverwrite it with your version? A backup of the current file is made first.",
+                    "Overwrite", danger: true)) return;
+            force = true;
+        }
+
+        IsSaving = true;
+        try
+        {
+            var outcome = await Session.SaveAsync(force);
+            if (outcome.Success)
+            {
+                ExternalChange = false;
+                Toast.Success(outcome.Message);
+            }
+            else
+            {
+                Dialogs.Info("Not saved", outcome.Message);
+            }
+        }
+        catch (ConfigChangedOnDiskException ex)
+        {
+            Toast.Error(ex.Message + " Try saving again.");
+        }
+        catch (Exception ex)
+        {
+            Dialogs.Info("Save failed", ex.Message);
+        }
+        finally
+        {
+            IsSaving = false;
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanUndo))]
+    private void Undo() => Session.Undo();
+    private bool CanUndo() => Session.CanUndo;
+
+    [RelayCommand(CanExecute = nameof(CanRedo))]
+    private void Redo() => Session.Redo();
+    private bool CanRedo() => Session.CanRedo;
+
+    [RelayCommand]
+    private void Reload()
+    {
+        if (Session.IsDirty && !Dialogs.Confirm("Reload", "Discard unsaved changes and reload from disk?", "Discard and reload", danger: true))
+            return;
+        Session.Load();
+        Settings.RefreshPaths();
+        ExternalChange = false;
+        Toast.Show("Reloaded from disk.");
+    }
+
+    // ---------- external changes ----------
+
+    private void StartWatching()
+    {
+        var dir = Session.Main.File.Directory;
+        if (!Directory.Exists(dir)) return;
+        _watcher = new FileSystemWatcher(dir)
+        {
+            IncludeSubdirectories = true,
+            NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName | NotifyFilters.Size,
+            EnableRaisingEvents = true,
+        };
+        _watcher.Changed += OnFileEvent;
+        _watcher.Created += OnFileEvent;
+        _watcher.Deleted += OnFileEvent;
+        _watcher.Renamed += OnFileEvent;
+    }
+
+    private void OnFileEvent(object sender, FileSystemEventArgs e)
+    {
+        if (e.Name?.Contains(".sshmanager") == true || e.Name?.Contains(".bak-") == true) return;
+        Application.Current?.Dispatcher.BeginInvoke(() =>
+        {
+            if (!Session.ChangedOnDisk()) return; // our own save, or a file we don't track
+            if (Session.IsDirty)
+            {
+                ExternalChange = true;
+            }
+            else
+            {
+                Session.Load();
+                Settings.RefreshPaths();
+                Toast.Show("Config changed outside SSH Manager — reloaded.");
+            }
+        });
+    }
+
+    // ---------- quick-connect palette (Ctrl+K) ----------
+
+    [ObservableProperty] private bool _isPaletteOpen;
+    [ObservableProperty] private string _paletteQuery = "";
+    [ObservableProperty] private HostItemViewModel? _paletteSelection;
+    public ObservableCollection<HostItemViewModel> PaletteResults { get; } = new();
+
+    partial void OnPaletteQueryChanged(string value) => UpdatePalette();
+
+    [RelayCommand]
+    public void OpenPalette()
+    {
+        PaletteQuery = "";
+        UpdatePalette();
+        IsPaletteOpen = true;
+    }
+
+    [RelayCommand]
+    public void ClosePalette() => IsPaletteOpen = false;
+
+    [RelayCommand]
+    public void PaletteConnect()
+    {
+        var target = PaletteSelection ?? PaletteResults.FirstOrDefault();
+        IsPaletteOpen = false;
+        if (target is not null && Hosts.ConnectCommand.CanExecute(target)) Hosts.ConnectCommand.Execute(target);
+    }
+
+    public void MovePaletteSelection(int delta)
+    {
+        if (PaletteResults.Count == 0) return;
+        int i = PaletteSelection is null ? -1 : PaletteResults.IndexOf(PaletteSelection);
+        PaletteSelection = PaletteResults[Math.Clamp(i + delta, 0, PaletteResults.Count - 1)];
+    }
+
+    private void UpdatePalette()
+    {
+        var q = PaletteQuery.Trim();
+        var recentRank = State.Recent.Select((r, i) => (r.Alias, i)).ToDictionary(x => x.Alias, x => x.i, StringComparer.OrdinalIgnoreCase);
+
+        var ranked = Hosts.Hosts.Where(h => h.CanConnect)
+            .Select(h => (Host: h, Score: q.Length == 0 ? 0 : FuzzyScore(q, h.Alias, h.Block.Get("HostName"))))
+            .Where(x => x.Score >= 0)
+            .OrderByDescending(x => x.Score)
+            .ThenBy(x => recentRank.GetValueOrDefault(x.Host.Alias, int.MaxValue))
+            .ThenByDescending(x => x.Host.IsFavorite)
+            .Take(8)
+            .Select(x => x.Host)
+            .ToList();
+
+        PaletteResults.Clear();
+        foreach (var h in ranked) PaletteResults.Add(h);
+        PaletteSelection = PaletteResults.FirstOrDefault();
+    }
+
+    /// <summary>-1 = no match. Prefix beats substring beats in-order letters.</summary>
+    public static int FuzzyScore(string query, string alias, string? hostName)
+    {
+        int best = -1;
+        foreach (var text in new[] { alias, hostName ?? "" })
+        {
+            if (text.Length == 0) continue;
+            if (text.StartsWith(query, StringComparison.OrdinalIgnoreCase)) best = Math.Max(best, 300 - text.Length);
+            else if (text.Contains(query, StringComparison.OrdinalIgnoreCase)) best = Math.Max(best, 200 - text.Length);
+            else if (IsSubsequence(query, text)) best = Math.Max(best, 100 - text.Length);
+        }
+        return best;
+    }
+
+    private static bool IsSubsequence(string query, string text)
+    {
+        int i = 0;
+        foreach (var c in text)
+            if (i < query.Length && char.ToLowerInvariant(c) == char.ToLowerInvariant(query[i])) i++;
+        return i == query.Length;
+    }
+
+    public void Dispose() => _watcher?.Dispose();
+}
