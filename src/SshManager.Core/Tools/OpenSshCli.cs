@@ -124,6 +124,35 @@ public sealed class OpenSshCli
         }
     }
 
+    /// <summary>
+    /// Runs one command on a host in a visible terminal (<c>ssh -t</c>), so the user sees the output and types
+    /// any sudo password or confirmation there. A temporary .cmd file avoids wt/cmd quoting problems.
+    /// The remote command must not contain double quotes (use single quotes).
+    /// </summary>
+    public void RunRemoteInTerminal(string title, string alias, string? configPath, string remoteCommand, string? banner = null)
+    {
+        if (remoteCommand.Contains('"')) throw new ArgumentException("Remote command must not contain double quotes.", nameof(remoteCommand));
+        static string Q(string s) => "\"" + s + "\"";
+        static string Cmd(string s) => s.Replace("%", "%%"); // .cmd files expand %VAR%
+
+        var flag = configPath is null ? "" : $"-F {Q(configPath)} ";
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine("@echo off");
+        sb.AppendLine("chcp 65001 >nul");
+        if (banner is not null)
+            foreach (var line in banner.Split('\n')) sb.AppendLine("echo " + Cmd(line.TrimEnd('\r')).Replace("&", "^&").Replace("<", "^<").Replace(">", "^>").Replace("|", "^|"));
+        sb.AppendLine("echo.");
+        sb.AppendLine($"{Q(SshPath)} -t {flag}{Q(alias)} {Q(Cmd(remoteCommand))}");
+        sb.AppendLine("echo.");
+        sb.AppendLine("echo Finished (exit code %ERRORLEVEL%). Go back to SSH Manager and press Refresh.");
+        sb.AppendLine("pause");
+        sb.AppendLine("del \"%~f0\" >nul 2>&1 & exit");
+
+        var script = Path.Combine(Path.GetTempPath(), $"sshmanager-{Guid.NewGuid():N}.cmd");
+        File.WriteAllText(script, sb.ToString(), new System.Text.UTF8Encoding(false));
+        RunInTerminal(title, "cmd.exe", ["/c", script]);
+    }
+
     /// <summary>Starts a hidden, long-running ssh (used for tunnels). Caller owns the process.</summary>
     public Process StartHidden(IEnumerable<string> args)
     {

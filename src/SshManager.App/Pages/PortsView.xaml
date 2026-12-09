@@ -86,7 +86,12 @@
                                                 </Border>
                                                 <StackPanel Grid.Column="6" Orientation="Horizontal">
                                                     <Ellipse x:Name="ReachDot" Width="8" Height="8" Margin="0,0,6,0" VerticalAlignment="Center" Fill="Transparent" />
-                                                    <TextBlock x:Name="ReachText" Text="{Binding ReachableText}" />
+                                                    <TextBlock x:Name="ReachText" Text="{Binding ReachableText}" VerticalAlignment="Center" />
+                                                    <ui:Button Content="Open RDP" Icon="{ui:SymbolIcon Desktop24}" Padding="8,2" Margin="8,-2,0,-2" FontSize="12"
+                                                               Command="{Binding DataContext.OpenRdpCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                               CommandParameter="{Binding}"
+                                                               Visibility="{Binding CanOpenRdp, Converter={StaticResource VisibleWhen}}"
+                                                               ToolTip="Open Windows Remote Desktop to this server; you sign in there" />
                                                 </StackPanel>
                                             </Grid>
                                             <StackPanel Orientation="Horizontal" Margin="0,4,0,0" Visibility="{Binding Risk, Converter={StaticResource VisibleWhen}}">

@@ -38,10 +38,14 @@ public sealed partial class PortRow : ObservableObject
     public string? Risk => Listening?.Risk is { } r && Reachable != false ? r : null;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ReachableText), nameof(Risk), nameof(IsOpenFromHere))]
+    [NotifyPropertyChangedFor(nameof(ReachableText), nameof(Risk), nameof(IsOpenFromHere), nameof(CanOpenRdp))]
     private bool? _reachable;
 
     public bool IsOpenFromHere => Reachable == true;
+
+    /// <summary>Remote Desktop: the standard port, or a custom port owned by the Remote Desktop service.</summary>
+    public bool IsRdp => Protocol == "tcp" && (Port == 3389 || Listening?.Process.Contains("TermService", StringComparison.OrdinalIgnoreCase) == true);
+    public bool CanOpenRdp => IsRdp && Reachable == true;
     public string ReachableText => Reachable switch
     {
         true => "Open",
@@ -101,6 +105,7 @@ public sealed partial class PortsViewModel(HostItemViewModel host, HostsViewMode
 
             var candidates = Rows.Where(r => r.Protocol == "tcp" && r.Exposure != Core.Remote.Exposure.LocalOnly).Select(r => r.Port)
                 .Concat(KnownPorts.CommonTcp).Distinct().ToList();
+            _testedTarget = target;
             var results = await PortsProbe.ReachableFromHereAsync(target, candidates);
 
             foreach (var (port, open) in results)
@@ -120,6 +125,25 @@ public sealed partial class PortsViewModel(HostItemViewModel host, HostsViewMode
         finally
         {
             IsBusy = false;
+        }
+    }
+
+    private string? _testedTarget;
+
+    /// <summary>Opens Windows Remote Desktop (mstsc) to the address that was tested; sign-in happens in mstsc.</summary>
+    [RelayCommand]
+    private void OpenRdp(PortRow? row)
+    {
+        if (row is not { CanOpenRdp: true } || string.IsNullOrEmpty(_testedTarget)) return;
+        var host = _testedTarget.Contains(':') && !_testedTarget.StartsWith('[') ? $"[{_testedTarget}]" : _testedTarget;
+        var address = row.Port == 3389 ? host : $"{host}:{row.Port}";
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("mstsc.exe") { ArgumentList = { "/v:" + address }, UseShellExecute = false });
+        }
+        catch (Exception ex)
+        {
+            Error = "Could not start Remote Desktop (mstsc): " + ex.Message;
         }
     }
 

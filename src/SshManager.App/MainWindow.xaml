@@ -16,6 +16,9 @@
         <DataTemplate DataType="{x:Type vm:HostsViewModel}">
             <pages:HostsPage />
         </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:DashboardViewModel}">
+            <pages:DashboardPage />
+        </DataTemplate>
         <DataTemplate DataType="{x:Type vm:KeysViewModel}">
             <pages:KeysPage />
         </DataTemplate>

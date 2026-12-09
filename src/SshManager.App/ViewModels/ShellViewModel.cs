@@ -30,10 +30,12 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         Settings = new SettingsViewModel(State, SaveState, Session, _store.Path, applyTheme);
         Keys = new KeysViewModel(Session, Toast, Dialogs, Hosts);
         Tunnels = new TunnelsViewModel(Session, State, SaveState, Toast, Dialogs, Hosts);
+        Dashboard = new DashboardViewModel(Hosts, host => { Hosts.SearchText = ""; Hosts.SelectedHost = host; ShowHosts(); });
 
         Pages =
         [
             new NavItem("Hosts", SymbolRegular.Server24, Hosts),
+            new NavItem("Dashboard", SymbolRegular.Board24, Dashboard),
             new NavItem("Keys", SymbolRegular.Key24, Keys),
             new NavItem("Tunnels", SymbolRegular.ArrowSwap24, Tunnels),
             new NavItem("Settings", SymbolRegular.Settings24, Settings),
@@ -60,6 +62,12 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     public SettingsViewModel Settings { get; }
     public KeysViewModel Keys { get; }
     public TunnelsViewModel Tunnels { get; }
+    public DashboardViewModel Dashboard { get; }
+
+    partial void OnSelectedPageChanged(NavItem value)
+    {
+        if (value.Page == Dashboard) Dashboard.Sync();
+    }
 
     /// <summary>Connect by alias (tray menu, palette). Uses the host list so recents/state update too.</summary>
     public void ConnectAlias(string alias)

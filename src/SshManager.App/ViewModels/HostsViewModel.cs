@@ -358,6 +358,24 @@ public sealed partial class HostsViewModel : ObservableObject
         }
     }
 
+    internal DialogService Dialogs => _dialogs;
+    internal ToastService Toast => _toast;
+
+    /// <summary>Runs a changing command on a host in a visible terminal (sudo password and confirmations happen there).</summary>
+    internal void RunOnServer(HostItemViewModel host, string title, string command, string banner)
+    {
+        try
+        {
+            Session.Cli.RunRemoteInTerminal($"{title} — {host.Alias}", host.Alias, Session.SshFlagPath, command, banner);
+            if (Session.IsDirty) _toast.Warning("Opened a terminal using the saved config (save to use your latest edits). Press Refresh here when it finishes.");
+            else _toast.Show("Opened a terminal — follow it there, then press Refresh here.", ToastKind.Info);
+        }
+        catch (Exception ex)
+        {
+            _toast.Error(ex.Message);
+        }
+    }
+
     /// <summary>The real hostname ssh connects to (after HostName/Match rules), and whether a jump host is used.</summary>
     internal async Task<(string? Host, bool ViaProxy)> ResolveTargetAsync(HostItemViewModel host)
     {

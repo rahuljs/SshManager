@@ -69,6 +69,10 @@ public sealed partial class HostItemViewModel : ObservableObject
     public PortsViewModel Ports => _ports ??= new PortsViewModel(this, _owner);
     public LogsViewModel Logs => _logs ??= new LogsViewModel(this, _owner);
     public SoftwareViewModel Software => _software ??= new SoftwareViewModel(this, _owner);
+    private ServicesViewModel? _services;
+    private UpdatesViewModel? _updates;
+    public ServicesViewModel Services => _services ??= new ServicesViewModel(this, _owner);
+    public UpdatesViewModel Updates => _updates ??= new UpdatesViewModel(this, _owner);
 
     public bool IsFavorite => !Block.IsWildcard && _owner.State.IsFavorite(Alias);
     public bool IsModified => _owner.Session.IsBlockModified(Block);

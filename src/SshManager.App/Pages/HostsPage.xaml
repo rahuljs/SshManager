@@ -496,6 +496,12 @@
                     <TabItem Header="Software">
                         <local:SoftwareView DataContext="{Binding SelectedHost.Software}" />
                     </TabItem>
+                    <TabItem Header="Updates">
+                        <local:UpdatesView DataContext="{Binding SelectedHost.Updates}" />
+                    </TabItem>
+                    <TabItem Header="Services">
+                        <local:ServicesView DataContext="{Binding SelectedHost.Services}" />
+                    </TabItem>
                     <TabItem Header="Ports">
                         <local:PortsView DataContext="{Binding SelectedHost.Ports}" />
                     </TabItem>
