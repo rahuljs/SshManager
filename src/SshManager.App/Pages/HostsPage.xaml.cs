@@ -1,38 +1,21 @@
 using System.ComponentModel;
-using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
-using System.Xml;
-using ICSharpCode.AvalonEdit.Highlighting;
-using ICSharpCode.AvalonEdit.Highlighting.Xshd;
+using SshManager.App.Services;
 using SshManager.App.ViewModels;
 
 namespace SshManager.App.Pages;
 
 public partial class HostsPage : UserControl
 {
-    private static IHighlightingDefinition? _highlighting;
     private HostsViewModel? _vm;
 
     public HostsPage()
     {
         InitializeComponent();
-        RawEditor.SyntaxHighlighting = Highlighting;
+        RawEditor.SyntaxHighlighting = Syntax.SshConfig;
         DataContextChanged += OnDataContextChanged;
-    }
-
-    private static IHighlightingDefinition? Highlighting
-    {
-        get
-        {
-            if (_highlighting is not null) return _highlighting;
-            using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("SshManager.App.Assets.SshConfig.xshd");
-            if (stream is null) return null;
-            using var reader = XmlReader.Create(stream);
-            _highlighting = HighlightingLoader.Load(reader, HighlightingManager.Instance);
-            return _highlighting;
-        }
     }
 
     private void OnDataContextChanged(object sender, DependencyPropertyChangedEventArgs e)

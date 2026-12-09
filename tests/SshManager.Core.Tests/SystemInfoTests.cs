@@ -87,22 +87,18 @@ public class SystemInfoTests
     public void Sizes_are_human_readable(long kb, string expected) => Assert.Equal(expected, SystemInfo.FormatKb(kb));
 
     [Fact]
-    public void Windows_command_is_the_encoded_script()
+    public void Windows_bootstrap_reads_the_script_from_stdin()
     {
-        var cmd = SystemProbe.WindowsCommand();
+        var cmd = RemoteShell.WindowsCommand();
         Assert.Equal("-EncodedCommand", cmd[^2]);
-        Assert.Equal(SystemProbe.WindowsScript, Encoding.Unicode.GetString(Convert.FromBase64String(cmd[^1])));
+        Assert.Contains("[Console]::In.ReadToEnd()", Encoding.Unicode.GetString(Convert.FromBase64String(cmd[^1])));
     }
 
     [Fact]
     public void Windows_script_runs_locally_and_parses()
     {
         if (!OperatingSystem.IsWindows()) return;
-        var psi = new System.Diagnostics.ProcessStartInfo("powershell.exe") { RedirectStandardOutput = true, UseShellExecute = false, CreateNoWindow = true };
-        foreach (var a in SystemProbe.WindowsCommand().Skip(1)) psi.ArgumentList.Add(a);
-        using var p = System.Diagnostics.Process.Start(psi)!;
-        var output = p.StandardOutput.ReadToEnd();
-        p.WaitForExit();
+        var output = LocalShell.RunWindowsProbe(SystemProbe.WindowsScript);
 
         var info = SystemInfo.Parse(output);
         Assert.NotNull(info);

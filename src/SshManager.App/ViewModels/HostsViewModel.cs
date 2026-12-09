@@ -336,6 +336,61 @@ public sealed partial class HostsViewModel : ObservableObject
 
     public void SaveState() => _saveState();
 
+    /// <summary>Runs a probe script on a host via the current (unsaved-included) config and learns its device type.</summary>
+    internal async Task<RemoteRun> RunRemoteAsync(HostItemViewModel host, string linuxScript, string windowsScript, TimeSpan timeout)
+    {
+        if (!host.CanConnect) return new RemoteRun("", DeviceType.Any, "This is a pattern (defaults for other hosts), not a server — pick a real host.");
+        string? preview = null;
+        try
+        {
+            preview = await Session.WritePreviewAsync();
+            var run = await RemoteShell.RunAsync(Session.Cli, host.Alias, preview, host.DeviceType, linuxScript, windowsScript, timeout);
+            if (run.Ok) LearnDeviceType(host, run.Detected);
+            return run;
+        }
+        catch (Exception ex)
+        {
+            return new RemoteRun("", DeviceType.Any, ex.Message);
+        }
+        finally
+        {
+            DeleteQuietly(preview);
+        }
+    }
+
+    /// <summary>The real hostname ssh connects to (after HostName/Match rules), and whether a jump host is used.</summary>
+    internal async Task<(string? Host, bool ViaProxy)> ResolveTargetAsync(HostItemViewModel host)
+    {
+        string? preview = null;
+        try
+        {
+            preview = await Session.WritePreviewAsync();
+            var result = await Session.Cli.EffectiveConfigAsync(host.Alias, preview);
+            if (!result.Success) return (null, false);
+            string? name = null;
+            bool proxy = false;
+            foreach (var line in result.StdOut.Split('\n'))
+            {
+                var t = line.Trim();
+                if (t.StartsWith("hostname ")) name = t[9..].Trim();
+                if (t.StartsWith("proxyjump ") || t.StartsWith("proxycommand ")) proxy = true;
+            }
+            return (name, proxy);
+        }
+        finally
+        {
+            DeleteQuietly(preview);
+        }
+    }
+
+    private void LearnDeviceType(HostItemViewModel host, DeviceType detected)
+    {
+        // "Any" learns the real type the first time it is detected.
+        if (host.DeviceType != DeviceType.Any || detected == DeviceType.Any) return;
+        host.DeviceType = detected;
+        _toast.Success($"{host.Alias}: detected {detected}; device type saved.");
+    }
+
     [RelayCommand(CanExecute = nameof(CanUseSsh))]
     private async Task FetchSystemInfoAsync(HostItemViewModel? item)
     {
@@ -351,12 +406,7 @@ public sealed partial class HostsViewModel : ObservableObject
             if (result.Info is { } info)
             {
                 target.SystemInfo = info;
-                // "Any" learns the real type the first time it is detected.
-                if (target.DeviceType == DeviceType.Any && info.DeviceType != DeviceType.Any)
-                {
-                    target.DeviceType = info.DeviceType;
-                    _toast.Success($"{target.Alias}: detected {info.DeviceType}; device type saved.");
-                }
+                LearnDeviceType(target, info.DeviceType);
             }
             else
             {

@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text;
 using SshManager.Core.Tools;
 
 namespace SshManager.Core.Remote;
@@ -187,51 +186,13 @@ public static class SystemProbe
         }
         """;
 
-    /// <summary>Remote command for Windows: an encoded command avoids every quoting problem of cmd/PowerShell.</summary>
-    public static IReadOnlyList<string> WindowsCommand()
-    {
-        var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(WindowsScript));
-        return ["powershell", "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded];
-    }
-
     public static async Task<ProbeResult> FetchAsync(OpenSshCli cli, string alias, string? configPath, DeviceType type, CancellationToken ct = default)
     {
-        if (type != DeviceType.Windows)
-        {
-            var result = await Run(cli, alias, configPath, ["sh", "-s"], LinuxScript.Replace("\r\n", "\n") + "\n", ct);
-            var info = SystemInfo.Parse(result.StdOut);
-            bool unixLike = info is not null && !info.OsFamily.Contains("MINGW", StringComparison.OrdinalIgnoreCase)
-                                             && !info.OsFamily.Contains("MSYS", StringComparison.OrdinalIgnoreCase)
-                                             && !info.OsFamily.Contains("CYGWIN", StringComparison.OrdinalIgnoreCase);
-            if (unixLike) return new ProbeResult(info, null);
-            // 255 = ssh itself failed (auth, network): trying the Windows command won't help.
-            if (type == DeviceType.Linux || result.ExitCode == 255 || result.TimedOut)
-                return new ProbeResult(null, Explain(result, "Linux"));
-        }
-
-        var win = await Run(cli, alias, configPath, WindowsCommand(), null, ct);
-        var winInfo = SystemInfo.Parse(win.StdOut);
-        return winInfo is not null ? new ProbeResult(winInfo, null) : new ProbeResult(null, Explain(win, "Windows"));
-    }
-
-    private static Task<CliResult> Run(OpenSshCli cli, string alias, string? configPath, IEnumerable<string> command, string? input, CancellationToken ct)
-    {
-        var args = new List<string> { "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", "-T" };
-        if (configPath is not null) { args.Add("-F"); args.Add(configPath); }
-        args.Add(alias);
-        args.AddRange(command);
-        return cli.RunAsync(cli.SshPath, args, TimeSpan.FromSeconds(40), ct, input);
-    }
-
-    private static string Explain(CliResult result, string tried)
-    {
-        if (result.TimedOut) return "Timed out waiting for the server.";
-        var message = result.StdErr.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.Length > 0 && !l.StartsWith("#<"))
-                      ?? result.StdOut.Trim();
-        if (message.Contains("Permission denied", StringComparison.OrdinalIgnoreCase))
-            return "Login needs a password or passphrase. System details use key/agent login only (same as Test) — load the key into ssh-agent or set up a key.";
-        return string.IsNullOrEmpty(message)
-            ? $"The server didn't return system details using {tried} commands. Check the device type."
-            : message;
+        // Both scripts print their own OS_FAMILY line too, so the output after the runner's marker still parses.
+        var run = await RemoteShell.RunAsync(cli, alias, configPath, type, LinuxScript, WindowsScript, TimeSpan.FromSeconds(40), ct);
+        if (!run.Ok) return new ProbeResult(null, run.Error);
+        return SystemInfo.Parse(run.Output) is { } info
+            ? new ProbeResult(info, null)
+            : new ProbeResult(null, "The server answered, but not with system details. Check the device type.");
     }
 }

@@ -3,7 +3,8 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
              xmlns:vm="clr-namespace:SshManager.App.ViewModels"
-             xmlns:avalon="http://icsharpcode.net/sharpdevelop/avalonedit">
+             xmlns:avalon="http://icsharpcode.net/sharpdevelop/avalonedit"
+             xmlns:local="clr-namespace:SshManager.App.Pages">
     <Grid>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="{Binding HostListWidth, Mode=TwoWay}" MinWidth="220" MaxWidth="700" />
@@ -302,7 +303,7 @@
                     </TabItem>
 
                     <!-- Effective -->
-                    <TabItem Header="Effective (ssh -G)">
+                    <TabItem Header="Effective" ToolTip="What ssh will really use (ssh -G)">
                         <DockPanel Margin="0,8,0,0">
                             <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
                                 <ui:Button Content="Resolve" Icon="{ui:SymbolIcon ArrowClockwise24}" Command="{Binding ResolveEffectiveCommand}" />
@@ -473,6 +474,16 @@
                                 </ScrollViewer>
                             </Grid>
                         </DockPanel>
+                    </TabItem>
+
+                    <TabItem Header="Software">
+                        <local:SoftwareView DataContext="{Binding SelectedHost.Software}" />
+                    </TabItem>
+                    <TabItem Header="Ports">
+                        <local:PortsView DataContext="{Binding SelectedHost.Ports}" />
+                    </TabItem>
+                    <TabItem Header="Logs">
+                        <local:LogsView DataContext="{Binding SelectedHost.Logs}" />
                     </TabItem>
                 </TabControl>
             </DockPanel>

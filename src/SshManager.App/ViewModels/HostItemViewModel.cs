@@ -62,6 +62,14 @@ public sealed partial class HostItemViewModel : ObservableObject
     [ObservableProperty] private bool _isFetchingSystem;
     [ObservableProperty] private string? _systemError;
 
+    // ---- per-host tools, created when first opened ----
+    private PortsViewModel? _ports;
+    private LogsViewModel? _logs;
+    private SoftwareViewModel? _software;
+    public PortsViewModel Ports => _ports ??= new PortsViewModel(this, _owner);
+    public LogsViewModel Logs => _logs ??= new LogsViewModel(this, _owner);
+    public SoftwareViewModel Software => _software ??= new SoftwareViewModel(this, _owner);
+
     public bool IsFavorite => !Block.IsWildcard && _owner.State.IsFavorite(Alias);
     public bool IsModified => _owner.Session.IsBlockModified(Block);
     public bool CanConnect => !Block.IsWildcard;
