@@ -1,4 +1,5 @@
 using System.Text.Json;
+using SshManager.Core.Remote;
 using SshManager.Core.Tunnels;
 
 namespace SshManager.Core.State;
@@ -30,6 +31,18 @@ public sealed class AppState
     public List<TunnelSpec> Tunnels { get; set; } = new();
     public AppSettings Settings { get; set; } = new();
 
+    /// <summary>alias → "Linux" / "Windows". Missing means Any (detect automatically).</summary>
+    public Dictionary<string, string> DeviceTypes { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    public DeviceType GetDeviceType(string alias)
+        => DeviceTypes.TryGetValue(alias, out var t) && Enum.TryParse<DeviceType>(t, true, out var type) ? type : DeviceType.Any;
+
+    public void SetDeviceType(string alias, DeviceType type)
+    {
+        if (type == DeviceType.Any) DeviceTypes.Remove(alias);
+        else DeviceTypes[alias] = type.ToString();
+    }
+
     public bool IsFavorite(string alias) => Favorites.Contains(alias, StringComparer.OrdinalIgnoreCase);
 
     public void ToggleFavorite(string alias)
@@ -54,6 +67,7 @@ public sealed class AppState
         for (int i = 0; i < Recent.Count; i++)
             if (Recent[i].Alias.Equals(oldAlias, StringComparison.OrdinalIgnoreCase)) Recent[i] = Recent[i] with { Alias = newAlias };
         if (LastTests.Remove(oldAlias, out var test)) LastTests[newAlias] = test;
+        if (DeviceTypes.Remove(oldAlias, out var type)) DeviceTypes[newAlias] = type;
     }
 }
 
@@ -72,6 +86,7 @@ public sealed class AppStateStore(string? path = null)
             var state = JsonSerializer.Deserialize<AppState>(File.ReadAllText(Path), Options) ?? new AppState();
             // Dictionary comparer is not serialized; restore case-insensitive lookups.
             state.LastTests = new Dictionary<string, TestRecord>(state.LastTests, StringComparer.OrdinalIgnoreCase);
+            state.DeviceTypes = new Dictionary<string, string>(state.DeviceTypes ?? new(), StringComparer.OrdinalIgnoreCase);
             return state;
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)

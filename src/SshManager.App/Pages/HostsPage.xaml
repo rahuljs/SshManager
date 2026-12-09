@@ -108,6 +108,11 @@
                                                 Visibility="{Binding SourceName, Converter={StaticResource VisibleWhen}}">
                                             <TextBlock Text="{Binding SourceName}" FontSize="10" />
                                         </Border>
+                                        <Border Margin="6,0,0,0" Padding="5,0" CornerRadius="4" VerticalAlignment="Center"
+                                                Background="{DynamicResource ControlFillColorTertiaryBrush}"
+                                                Visibility="{Binding DeviceBadge, Converter={StaticResource VisibleWhen}}">
+                                            <TextBlock Text="{Binding DeviceBadge}" FontSize="10" />
+                                        </Border>
                                     </StackPanel>
                                     <TextBlock Text="{Binding Subtitle}" FontSize="12" TextTrimming="CharacterEllipsis"
                                                Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
@@ -213,6 +218,11 @@
                                         <ComboBox IsEditable="True" Text="{Binding Group}"
                                                   ItemsSource="{Binding DataContext.Groups, RelativeSource={RelativeSource AncestorType=UserControl}}" />
 
+                                        <TextBlock Text="Device type" Style="{StaticResource FieldLabel}" />
+                                        <ComboBox ItemsSource="{Binding DataContext.DeviceTypes, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                  SelectedItem="{Binding DataContext.SelectedHost.DeviceType, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                  ToolTip="Any = detected automatically the first time you fetch system details. Stored by SSH Manager, not in the ssh config." />
+
                                         <TextBlock Text="Key (IdentityFile)" Style="{StaticResource FieldLabel}" />
                                         <ComboBox IsEditable="True" Text="{Binding IdentityFile}"
                                                   ItemsSource="{Binding DataContext.KeyFiles, RelativeSource={RelativeSource AncestorType=UserControl}}" />
@@ -303,6 +313,165 @@
                                 <TextBox Text="{Binding EffectiveConfig, Mode=OneWay}" IsReadOnly="True" BorderThickness="0" Background="Transparent"
                                          FontFamily="Cascadia Mono, Consolas" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" />
                             </Border>
+                        </DockPanel>
+                    </TabItem>
+
+                    <!-- System -->
+                    <TabItem Header="System">
+                        <DockPanel Margin="0,8,0,0">
+                            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                                <ui:Button DockPanel.Dock="Left" Appearance="Primary" Icon="{ui:SymbolIcon DesktopPulse24}" Content="Get system details"
+                                           Command="{Binding FetchSystemInfoCommand}" IsEnabled="{Binding SelectedHost.IsFetchingSystem, Converter={StaticResource Invert}}" />
+                                <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
+                                    <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap">
+                                        <Run Text="Device type:" /> <Run Text="{Binding SelectedHost.DeviceType, Mode=OneWay}" FontWeight="SemiBold" />
+                                        <Run Text=" · Logs in with your key (like Test) and runs read-only commands." />
+                                    </TextBlock>
+                                    <TextBlock Text="{Binding SelectedHost.SystemInfo.FetchedText}" Style="{StaticResource Hint}"
+                                               Visibility="{Binding SelectedHost.SystemInfo, Converter={StaticResource VisibleWhen}}" />
+                                </StackPanel>
+                            </DockPanel>
+
+                            <ProgressBar DockPanel.Dock="Top" IsIndeterminate="True" Height="3" Margin="0,0,0,8"
+                                         Visibility="{Binding SelectedHost.IsFetchingSystem, Converter={StaticResource VisibleWhen}}" />
+
+                            <Border DockPanel.Dock="Top" Margin="0,0,0,8" Padding="14,10" CornerRadius="8"
+                                    Background="{DynamicResource SystemFillColorCriticalBackgroundBrush}"
+                                    Visibility="{Binding SelectedHost.SystemError, Converter={StaticResource VisibleWhen}}">
+                                <DockPanel>
+                                    <ui:SymbolIcon Symbol="ErrorCircle24" DockPanel.Dock="Left" Margin="0,0,10,0" VerticalAlignment="Top" />
+                                    <TextBlock Text="{Binding SelectedHost.SystemError}" TextWrapping="Wrap" />
+                                </DockPanel>
+                            </Border>
+
+                            <Grid>
+                                <!-- Empty state -->
+                                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center"
+                                            Visibility="{Binding SelectedHost.SystemInfo, Converter={StaticResource VisibleWhen}, ConverterParameter=invert}">
+                                    <ui:SymbolIcon Symbol="DesktopPulse24" FontSize="40" HorizontalAlignment="Center" Opacity="0.6" />
+                                    <TextBlock Text="No system details yet" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,8,0,4" />
+                                    <TextBlock Text="Press Get system details to see OS, CPU, memory and storage." Style="{StaticResource Hint}" HorizontalAlignment="Center" />
+                                </StackPanel>
+
+                                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,12,12"
+                                              Visibility="{Binding SelectedHost.SystemInfo, Converter={StaticResource VisibleWhen}}">
+                                    <StackPanel DataContext="{Binding SelectedHost.SystemInfo}" MaxWidth="900" HorizontalAlignment="Stretch">
+
+                                        <!-- Overview -->
+                                        <Border Style="{StaticResource Card}" Margin="0,0,0,8">
+                                            <DockPanel>
+                                                <ui:SymbolIcon Symbol="Server24" FontSize="32" DockPanel.Dock="Left" Margin="0,0,16,0" VerticalAlignment="Top" />
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding Os}" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                                    <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,2,0,10">
+                                                        <Run Text="{Binding Hostname, Mode=OneWay}" /><Run Text="  ·  up " /><Run Text="{Binding UptimeText, Mode=OneWay}" />
+                                                    </TextBlock>
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="Auto" />
+                                                            <ColumnDefinition Width="*" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <Grid.RowDefinitions>
+                                                            <RowDefinition /><RowDefinition /><RowDefinition />
+                                                        </Grid.RowDefinitions>
+                                                        <TextBlock Text="Kernel" Style="{StaticResource Hint}" Margin="0,2,16,2" />
+                                                        <TextBlock Grid.Column="1" Text="{Binding Kernel}" Margin="0,2" TextWrapping="Wrap" />
+                                                        <TextBlock Grid.Row="1" Text="Architecture" Style="{StaticResource Hint}" Margin="0,2,16,2" />
+                                                        <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Architecture}" Margin="0,2" />
+                                                        <TextBlock Grid.Row="2" Text="IP addresses" Style="{StaticResource Hint}" Margin="0,2,16,2" />
+                                                        <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding IpAddresses, Mode=OneWay}" IsReadOnly="True"
+                                                                 BorderThickness="0" Background="Transparent" Padding="0" Margin="0,2" TextWrapping="Wrap" />
+                                                    </Grid>
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </Border>
+
+                                        <!-- CPU + Memory -->
+                                        <UniformGrid Columns="2" Margin="0,0,0,8">
+                                            <Border Style="{StaticResource Card}" Margin="0,0,4,0">
+                                                <StackPanel>
+                                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                                        <ui:SymbolIcon Symbol="DeveloperBoard24" FontSize="20" Margin="0,0,8,0" />
+                                                        <TextBlock Text="Processor" FontWeight="SemiBold" FontSize="15" />
+                                                    </StackPanel>
+                                                    <TextBlock Text="{Binding Cpu}" TextWrapping="Wrap" />
+                                                    <TextBlock Text="{Binding CoresText}" Style="{StaticResource Hint}" Margin="0,2,0,10" />
+                                                    <TextBlock Text="{Binding LoadLabel}" Style="{StaticResource Hint}" />
+                                                    <TextBlock Text="{Binding LoadText}" FontSize="22" FontWeight="SemiBold" />
+                                                </StackPanel>
+                                            </Border>
+                                            <Border Style="{StaticResource Card}" Margin="4,0,0,0">
+                                                <StackPanel>
+                                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                                        <ui:SymbolIcon Symbol="Ram20" FontSize="20" Margin="0,0,8,0" />
+                                                        <TextBlock Text="Memory" FontWeight="SemiBold" FontSize="15" />
+                                                    </StackPanel>
+                                                    <TextBlock Text="{Binding MemHeadline}" FontSize="22" FontWeight="SemiBold" />
+                                                    <ProgressBar Value="{Binding MemUsedPercent, Mode=OneWay}" Maximum="100" Height="8" Margin="0,6,0,4">
+                                                        <ProgressBar.Style>
+                                                            <Style TargetType="ProgressBar" BasedOn="{StaticResource {x:Type ProgressBar}}">
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding MemIsCritical}" Value="True">
+                                                                        <Setter Property="Foreground" Value="#E5534B" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </ProgressBar.Style>
+                                                    </ProgressBar>
+                                                    <TextBlock Text="{Binding MemText}" Style="{StaticResource Hint}" />
+                                                    <TextBlock Text="{Binding SwapText}" Style="{StaticResource Hint}" Margin="0,8,0,2" />
+                                                    <ProgressBar Value="{Binding SwapUsedPercent, Mode=OneWay}" Maximum="100" Height="4"
+                                                                 Visibility="{Binding HasSwap, Converter={StaticResource VisibleWhen}}" />
+                                                </StackPanel>
+                                            </Border>
+                                        </UniformGrid>
+
+                                        <!-- Storage -->
+                                        <Border Style="{StaticResource Card}">
+                                            <StackPanel>
+                                                <DockPanel Margin="0,0,0,10">
+                                                    <TextBlock DockPanel.Dock="Right" Text="{Binding DiskSummary}" Style="{StaticResource Hint}" VerticalAlignment="Center" />
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <ui:SymbolIcon Symbol="HardDrive20" FontSize="20" Margin="0,0,8,0" />
+                                                        <TextBlock Text="Storage" FontWeight="SemiBold" FontSize="15" />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                                <ItemsControl ItemsSource="{Binding Disks}">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <Grid Margin="0,0,0,12">
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="*" />
+                                                                    <ColumnDefinition Width="Auto" />
+                                                                </Grid.ColumnDefinitions>
+                                                                <StackPanel>
+                                                                    <TextBlock>
+                                                                        <Run Text="{Binding Mount, Mode=OneWay}" FontWeight="SemiBold" />
+                                                                        <Run Text="  " /><Run Text="{Binding Device, Mode=OneWay}" Foreground="{DynamicResource TextFillColorTertiaryBrush}" FontSize="11" />
+                                                                    </TextBlock>
+                                                                    <ProgressBar x:Name="Bar" Value="{Binding UsedPercent, Mode=OneWay}" Maximum="100" Height="8" Margin="0,4,0,3" />
+                                                                    <TextBlock Text="{Binding Text}" Style="{StaticResource Hint}" />
+                                                                </StackPanel>
+                                                                <TextBlock x:Name="Pct" Grid.Column="1" Text="{Binding PercentText}" FontSize="18" FontWeight="SemiBold"
+                                                                           Margin="16,0,0,0" VerticalAlignment="Center" MinWidth="48" TextAlignment="Right" />
+                                                            </Grid>
+                                                            <DataTemplate.Triggers>
+                                                                <DataTrigger Binding="{Binding IsWarning}" Value="True">
+                                                                    <Setter TargetName="Bar" Property="Foreground" Value="#D29922" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding IsCritical}" Value="True">
+                                                                    <Setter TargetName="Bar" Property="Foreground" Value="#E5534B" />
+                                                                    <Setter TargetName="Pct" Property="Foreground" Value="#E5534B" />
+                                                                </DataTrigger>
+                                                            </DataTemplate.Triggers>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </StackPanel>
+                                        </Border>
+                                    </StackPanel>
+                                </ScrollViewer>
+                            </Grid>
                         </DockPanel>
                     </TabItem>
                 </TabControl>

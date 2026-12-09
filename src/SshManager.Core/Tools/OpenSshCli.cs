@@ -36,7 +36,8 @@ public sealed class OpenSshCli
         return File.Exists(system) ? system : exe; // fall back to PATH (e.g. Git for Windows)
     }
 
-    public async Task<CliResult> RunAsync(string exe, IEnumerable<string> args, TimeSpan timeout, CancellationToken ct = default)
+    /// <param name="input">Text written to the program's stdin (e.g. a script for <c>sh -s</c>); stdin is then closed.</param>
+    public async Task<CliResult> RunAsync(string exe, IEnumerable<string> args, TimeSpan timeout, CancellationToken ct = default, string? input = null)
     {
         var psi = new ProcessStartInfo(exe)
         {
@@ -49,6 +50,10 @@ public sealed class OpenSshCli
         foreach (var a in args) psi.ArgumentList.Add(a);
 
         using var process = Process.Start(psi) ?? throw new InvalidOperationException($"Could not start {exe}.");
+        if (input is not null)
+        {
+            try { await process.StandardInput.WriteAsync(input); } catch (IOException) { /* process exited early */ }
+        }
         process.StandardInput.Close(); // never wait for a password prompt
 
         var stdout = process.StandardOutput.ReadToEndAsync(CancellationToken.None);

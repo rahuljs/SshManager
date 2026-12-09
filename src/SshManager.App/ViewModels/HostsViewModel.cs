@@ -10,6 +10,7 @@ using SshManager.App.Services;
 using SshManager.Core.Config;
 using SshManager.Core.Import;
 using SshManager.Core.Keys;
+using SshManager.Core.Remote;
 using SshManager.Core.State;
 
 namespace SshManager.App.ViewModels;
@@ -180,6 +181,7 @@ public sealed partial class HostsViewModel : ObservableObject
         DeleteHostCommand.NotifyCanExecuteChanged();
         ConnectCommand.NotifyCanExecuteChanged();
         TestCommand.NotifyCanExecuteChanged();
+        FetchSystemInfoCommand.NotifyCanExecuteChanged();
         ResolveEffectiveCommand.NotifyCanExecuteChanged();
         ApplyRawCommand.NotifyCanExecuteChanged();
         DiscardHostChangesCommand.NotifyCanExecuteChanged();
@@ -327,6 +329,48 @@ public sealed partial class HostsViewModel : ObservableObject
         {
             DeleteQuietly(preview);
             target.LoadStatus();
+        }
+    }
+
+    public IReadOnlyList<DeviceType> DeviceTypes { get; } = Enum.GetValues<DeviceType>();
+
+    public void SaveState() => _saveState();
+
+    [RelayCommand(CanExecute = nameof(CanUseSsh))]
+    private async Task FetchSystemInfoAsync(HostItemViewModel? item)
+    {
+        var target = Target(item)!;
+        if (target.IsFetchingSystem) return;
+        target.IsFetchingSystem = true;
+        target.SystemError = null;
+        string? preview = null;
+        try
+        {
+            preview = await Session.WritePreviewAsync();
+            var result = await SystemProbe.FetchAsync(Session.Cli, target.Alias, preview, target.DeviceType);
+            if (result.Info is { } info)
+            {
+                target.SystemInfo = info;
+                // "Any" learns the real type the first time it is detected.
+                if (target.DeviceType == DeviceType.Any && info.DeviceType != DeviceType.Any)
+                {
+                    target.DeviceType = info.DeviceType;
+                    _toast.Success($"{target.Alias}: detected {info.DeviceType}; device type saved.");
+                }
+            }
+            else
+            {
+                target.SystemError = result.Error;
+            }
+        }
+        catch (Exception ex)
+        {
+            target.SystemError = ex.Message;
+        }
+        finally
+        {
+            DeleteQuietly(preview);
+            target.IsFetchingSystem = false;
         }
     }
 

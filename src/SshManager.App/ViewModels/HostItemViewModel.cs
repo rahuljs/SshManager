@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using SshManager.Core.Config;
+using SshManager.Core.Remote;
 
 namespace SshManager.App.ViewModels;
 
@@ -39,6 +40,27 @@ public sealed partial class HostItemViewModel : ObservableObject
             return (user is null ? "" : user + "@") + host + (port is null ? "" : ":" + port);
         }
     }
+
+    // ---- device type (kept in app state, not in the ssh config) ----
+    public DeviceType DeviceType
+    {
+        get => _owner.State.GetDeviceType(Alias);
+        set
+        {
+            if (value == DeviceType) return;
+            _owner.State.SetDeviceType(Alias, value);
+            _owner.SaveState();
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(DeviceBadge));
+        }
+    }
+
+    public string? DeviceBadge => Block.IsWildcard || DeviceType == DeviceType.Any ? null : DeviceType.ToString();
+
+    // ---- last fetched system details (in memory only) ----
+    [ObservableProperty] private SystemInfo? _systemInfo;
+    [ObservableProperty] private bool _isFetchingSystem;
+    [ObservableProperty] private string? _systemError;
 
     public bool IsFavorite => !Block.IsWildcard && _owner.State.IsFavorite(Alias);
     public bool IsModified => _owner.Session.IsBlockModified(Block);
@@ -101,6 +123,8 @@ public sealed partial class HostItemViewModel : ObservableObject
         OnPropertyChanged(nameof(CanConnect));
         OnPropertyChanged(nameof(GroupKey));
         OnPropertyChanged(nameof(GroupOrder));
+        OnPropertyChanged(nameof(DeviceType));
+        OnPropertyChanged(nameof(DeviceBadge));
         if (Status != HostStatus.Testing) LoadStatus();
     }
 }
