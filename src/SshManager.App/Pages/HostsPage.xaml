@@ -177,6 +177,23 @@
                 </Border>
 
                 <TabControl x:Name="Tabs" SelectionChanged="Tabs_SelectionChanged">
+                    <!-- One fixed row of tabs: the default TabPanel wraps into rows and moves the clicked row to the front. -->
+                    <TabControl.Template>
+                        <ControlTemplate TargetType="TabControl">
+                            <DockPanel>
+                                <UniformGrid DockPanel.Dock="Top" Rows="1" IsItemsHost="True" />
+                                <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
+                                    <ContentPresenter ContentSource="SelectedContent" Margin="0,2,0,0" />
+                                </Border>
+                            </DockPanel>
+                        </ControlTemplate>
+                    </TabControl.Template>
+                    <TabControl.ItemContainerStyle>
+                        <Style TargetType="TabItem" BasedOn="{StaticResource {x:Type TabItem}}">
+                            <Setter Property="MinWidth" Value="0" />
+                            <Setter Property="HorizontalAlignment" Value="Stretch" />
+                        </Style>
+                    </TabControl.ItemContainerStyle>
                     <!-- Settings -->
                     <TabItem Header="Settings">
                         <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="4,0,12,12">
