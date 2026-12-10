@@ -1,0 +1,54 @@
+name: Release
+
+# Push a tag like v1.2.3 to build, test and publish a GitHub Release with the setup, a portable zip and checksums.
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    env:
+      DOTNET_NOLOGO: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Version from tag
+        shell: pwsh
+        run: |
+          $v = "${{ github.ref_name }}".TrimStart('v')
+          if ($v -notmatch '^\d+\.\d+\.\d+$') { throw "Tag must look like v1.2.3, got ${{ github.ref_name }}" }
+          "VERSION=$v" >> $env:GITHUB_ENV
+
+      - name: Install Inno Setup if missing
+        shell: pwsh
+        run: |
+          if (-not (Get-Command iscc -ErrorAction SilentlyContinue) -and -not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup -y --no-progress
+          }
+
+      - name: Test, publish, package
+        shell: pwsh
+        run: ./build/release.ps1 -Version $env:VERSION
+
+      - name: Check the setup was built
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "artifacts/SshManager-Setup-$env:VERSION.exe")) { throw "Setup exe missing" }
+
+      - name: Publish GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ github.ref_name }}" `
+            "artifacts/SshManager-Setup-$env:VERSION.exe" `
+            "artifacts/SshManager-$env:VERSION-portable-win-x64.zip" `
+            "artifacts/SHA256SUMS.txt" `
+            --title "SSH Manager $env:VERSION" --generate-notes

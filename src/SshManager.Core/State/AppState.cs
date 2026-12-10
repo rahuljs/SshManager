@@ -17,6 +17,12 @@ public sealed class AppSettings
     public bool CloseToTray { get; set; }
     public bool StartWithWindows { get; set; }
     public bool QuickConnectHotkey { get; set; } = true;
+
+    /// <summary>Ask GitHub for the latest release at startup (at most once a day). Notify only.</summary>
+    public bool CheckForUpdates { get; set; } = true;
+    public DateTime? LastUpdateCheck { get; set; }
+    /// <summary>A version the user dismissed; not announced again.</summary>
+    public string? SkippedVersion { get; set; }
 }
 
 /// <summary>UI state kept in %APPDATA%\SshManager\state.json — never in the ssh config.</summary>

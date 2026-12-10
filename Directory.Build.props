@@ -1,0 +1,13 @@
+<Project>
+  <!-- Shared metadata. CI overrides Version from the release tag: -p:Version=1.2.3 -->
+  <PropertyGroup>
+    <Version>1.0.0</Version>
+    <Product>SSH Manager</Product>
+    <Company>rahuljs</Company>
+    <Authors>rahuljs</Authors>
+    <Copyright>Copyright © 2026 rahuljs</Copyright>
+    <Description>Windows app to manage SSH config, keys, tunnels and servers.</Description>
+    <RepositoryUrl>https://github.com/rahuljs/SshManager</RepositoryUrl>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+</Project>

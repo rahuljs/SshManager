@@ -4,11 +4,13 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SshManager.App.Services;
 using SshManager.Core.State;
+using SshManager.Core.Tools;
 
 namespace SshManager.App.ViewModels;
 
 public sealed partial class SettingsViewModel(
-    AppState state, Action saveState, ConfigSession session, string statePath, Action<string> applyTheme) : ObservableObject
+    AppState state, Action saveState, ConfigSession session, string statePath, Action<string> applyTheme,
+    Func<Task<string>> checkForUpdates) : ObservableObject
 {
     public IReadOnlyList<string> Themes { get; } = ["System", "Light", "Dark"];
 
@@ -85,4 +87,30 @@ public sealed partial class SettingsViewModel(
     }
 
     public void RefreshPaths() => OnPropertyChanged(nameof(IncludedFiles));
+
+    // ---------- About & updates ----------
+
+    public string VersionText => "Version " + AppInfo.VersionText;
+
+    public bool CheckForUpdates
+    {
+        get => state.Settings.CheckForUpdates;
+        set { state.Settings.CheckForUpdates = value; saveState(); OnPropertyChanged(); }
+    }
+
+    [ObservableProperty] private string? _updateStatus;
+    [ObservableProperty] private bool _isCheckingUpdates;
+
+    [RelayCommand]
+    private async Task CheckNowAsync()
+    {
+        if (IsCheckingUpdates) return;
+        IsCheckingUpdates = true;
+        UpdateStatus = "Checking…";
+        try { UpdateStatus = await checkForUpdates(); }
+        finally { IsCheckingUpdates = false; }
+    }
+
+    [RelayCommand] private void OpenGitHub() => ShellViewModel.OpenUrl(ReleaseCheck.RepoUrl);
+    [RelayCommand] private void OpenReleases() => ShellViewModel.OpenUrl(ReleaseCheck.ReleasesUrl);
 }

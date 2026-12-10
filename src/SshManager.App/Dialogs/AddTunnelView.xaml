@@ -8,7 +8,7 @@
         <ComboBox ItemsSource="{Binding Hosts}" SelectedItem="{Binding Host}" />
 
         <TextBlock Text="Name (optional)" Margin="0,12,0,4" />
-        <ui:TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="e.g. Roots MySQL" />
+        <ui:TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="e.g. Web server MySQL" />
 
         <TextBlock Text="Local forwards — one per line" Margin="0,12,0,4" />
         <TextBox Text="{Binding LocalForwards, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" MinHeight="70"

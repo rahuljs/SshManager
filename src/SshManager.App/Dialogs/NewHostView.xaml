@@ -5,7 +5,7 @@
              Width="460">
     <StackPanel>
         <TextBlock Text="Alias" Margin="0,0,0,4" />
-        <ui:TextBox x:Name="AliasBox" Text="{Binding Alias, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="e.g. roots — you'll type ssh roots" />
+        <ui:TextBox x:Name="AliasBox" Text="{Binding Alias, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="e.g. web1 — you'll type ssh web1" />
 
         <TextBlock Text="HostName" Margin="0,12,0,4" />
         <ui:TextBox Text="{Binding HostName, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="IP address or DNS name" />

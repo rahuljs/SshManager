@@ -1,7 +1,29 @@
+<img src="src/SshManager.App/Assets/app-256.png" width="72" align="left" alt="" />
+
 # SSH Manager
 
 A Windows desktop app (.NET 8, WPF, Fluent UI) for managing `~/.ssh/config` hosts, keys and
-tunnels without hand-editing files.
+tunnels without hand-editing files — and for looking after the servers behind them.
+
+## Install
+
+1. Download **`SshManager-Setup-x.y.z.exe`** from the [latest release](https://github.com/rahuljs/SshManager/releases/latest).
+2. Run it. It installs for your user only (no admin prompt) into `%LOCALAPPDATA%\Programs\SSH Manager`
+   and adds a Start menu entry. No .NET install is needed.
+3. Windows SmartScreen may say **"Windows protected your PC"** because the app is not code-signed yet:
+   choose **More info → Run anyway**. To check the download first, compare its hash with
+   `SHA256SUMS.txt` from the same release:
+
+   ```powershell
+   Get-FileHash .\SshManager-Setup-1.0.0.exe -Algorithm SHA256
+   ```
+
+Prefer no installer? Use the `portable` zip from the release and run `SshManager.exe`.
+Upgrading: run the newer setup; it replaces the old version and keeps your settings. The app tells you
+when a new release is out (Settings ▸ About; once a day, only asks GitHub, can be turned off).
+Uninstalling (Settings ▸ Apps) never touches your `.ssh` folder.
+
+Requires Windows 10 1809 or later (x64) and the built-in OpenSSH client.
 
 ## Features
 
@@ -25,6 +47,15 @@ tunnels without hand-editing files.
 **Tunnels**
 - Hosts with `LocalForward` / `RemoteForward` / `DynamicForward`, plus saved ad-hoc tunnels.
 - Start/stop background `ssh -N` with live status and the ssh error when one fails.
+
+**Servers** (read-only checks over your normal key login)
+- **Dashboard**: one click checks every host — CPU, memory, fullest disk, uptime, failed services,
+  pending updates — sorted worst first.
+- Per host: **System** details, **Software** by type with end-of-life warnings, **Updates** (install
+  from a terminal where you confirm), **Services** (start/stop/restart with confirmation), **Ports**
+  (listening vs reachable from your PC), and **Logs** with highlighting and repeated-error grouping.
+- Linux and Windows servers; anything that changes a server opens a visible terminal so you see and
+  confirm every step, and sudo passwords are typed there, never into the app.
 
 **Everywhere**
 - Ctrl+K quick-connect palette; Ctrl+Alt+S opens it from any app.
@@ -61,11 +92,27 @@ Copy-Item $HOME\.ssh\config $HOME\.ssh\config.try
 dotnet run --project src/SshManager.App -- --config $HOME\.ssh\config.try
 ```
 
-Single-file exe:
+Release build (tests, self-contained publish, portable zip, and the setup if
+[Inno Setup 6](https://jrsoftware.org/isinfo.php) is installed):
 
 ```powershell
-dotnet publish src/SshManager.App -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -o publish
+pwsh build/release.ps1 -Version 1.0.0
 ```
+
+## Releasing
+
+Push a version tag; GitHub Actions tests, builds the setup and portable zip, and publishes the release:
+
+```powershell
+git tag v1.0.1
+git push origin v1.0.1
+```
+
+The icon is drawn by `tools/make-icon.ps1` (regenerates `src/SshManager.App/Assets/app.ico`).
+
+## License
+
+[MIT](LICENSE)
 
 ## Not yet
 

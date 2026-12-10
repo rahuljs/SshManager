@@ -5,6 +5,7 @@
                  xmlns:vm="clr-namespace:SshManager.App.ViewModels"
                  xmlns:pages="clr-namespace:SshManager.App.Pages"
                  Title="{Binding WindowTitle}"
+                 Icon="pack://application:,,,/Assets/app.ico"
                  Width="1180" Height="760" MinWidth="860" MinHeight="520"
                  ExtendsContentIntoTitleBar="True"
                  WindowBackdropType="Mica"
@@ -37,7 +38,11 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <ui:TitleBar Title="{Binding WindowTitle}" Grid.Row="0" />
+        <ui:TitleBar Title="{Binding WindowTitle}" Grid.Row="0">
+            <ui:TitleBar.Icon>
+                <ui:ImageIcon Source="pack://application:,,,/Assets/app.ico" />
+            </ui:TitleBar.Icon>
+        </ui:TitleBar>
 
         <!-- Command bar -->
         <Border Grid.Row="1" Padding="12,4,12,8">
@@ -81,8 +86,9 @@
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
 
+                <StackPanel Grid.Row="0">
                 <!-- External change banner -->
-                <Border Grid.Row="0" Margin="0,0,0,8" Padding="14,10" CornerRadius="8"
+                <Border Margin="0,0,0,8" Padding="14,10" CornerRadius="8"
                         Background="{DynamicResource SystemFillColorCautionBackgroundBrush}"
                         Visibility="{Binding ExternalChange, Converter={StaticResource VisibleWhen}}">
                     <DockPanel>
@@ -91,6 +97,22 @@
                                    Text="The config was changed outside SSH Manager while you have unsaved edits. Saving will ask before overwriting." />
                     </DockPanel>
                 </Border>
+
+                <!-- New version banner (notify only: links to the GitHub release) -->
+                <Border Margin="0,0,0,8" Padding="14,8" CornerRadius="8"
+                        Background="{DynamicResource SystemFillColorAttentionBackgroundBrush}"
+                        Visibility="{Binding AvailableUpdate, Converter={StaticResource VisibleWhen}}">
+                    <DockPanel>
+                        <ui:Button DockPanel.Dock="Right" Icon="{ui:SymbolIcon Dismiss24}" Appearance="Transparent" Padding="6"
+                                   Command="{Binding DismissUpdateCommand}" ToolTip="Skip this version" />
+                        <ui:Button DockPanel.Dock="Right" Content="Release notes" Command="{Binding ReleaseNotesCommand}" Margin="6,0,6,0" />
+                        <ui:Button DockPanel.Dock="Right" Appearance="Primary" Icon="{ui:SymbolIcon ArrowDownload24}" Content="Download"
+                                   Command="{Binding DownloadUpdateCommand}" ToolTip="Opens the setup download in your browser; run it to upgrade" />
+                        <ui:SymbolIcon Symbol="ArrowCircleUp24" Margin="0,0,8,0" />
+                        <TextBlock Text="{Binding UpdateText}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                    </DockPanel>
+                </Border>
+                </StackPanel>
 
                 <ContentControl Grid.Row="1" Content="{Binding SelectedPage.Page}" Focusable="False" />
             </Grid>

@@ -27,7 +27,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         State = _store.Load();
         Session = new ConfigSession(options.ConfigPath, options.SshDirectory, new OpenSshCli());
         Hosts = new HostsViewModel(Session, State, SaveState, Toast, Dialogs);
-        Settings = new SettingsViewModel(State, SaveState, Session, _store.Path, applyTheme);
+        Settings = new SettingsViewModel(State, SaveState, Session, _store.Path, applyTheme, () => CheckForUpdatesAsync(manual: true));
         Keys = new KeysViewModel(Session, Toast, Dialogs, Hosts);
         Tunnels = new TunnelsViewModel(Session, State, SaveState, Toast, Dialogs, Hosts);
         Dashboard = new DashboardViewModel(Hosts, host => { Hosts.SearchText = ""; Hosts.SelectedHost = host; ShowHosts(); });
@@ -90,6 +90,54 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     public string WindowTitle => "SSH Manager" + (Session.IsDirty ? "  •  unsaved changes" : "");
 
     public void ShowHosts() => SelectedPage = Pages[0];
+
+    // ---------- update notification (notify only) ----------
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(UpdateText))]
+    private ReleaseInfo? _availableUpdate;
+
+    public string UpdateText => AvailableUpdate is { } u ? $"SSH Manager {u.Version.ToString(3)} is available (you have {AppInfo.VersionText})." : "";
+
+    /// <summary>Asks GitHub for the latest release. Automatic checks run at most once a day and respect the setting.</summary>
+    public async Task<string> CheckForUpdatesAsync(bool manual)
+    {
+        var settings = State.Settings;
+        if (!manual && (!settings.CheckForUpdates || settings.LastUpdateCheck is { } last && DateTime.Now - last < TimeSpan.FromHours(20)))
+            return "";
+        var latest = await ReleaseCheck.GetLatestAsync(AppInfo.Version);
+        settings.LastUpdateCheck = DateTime.Now;
+        SaveState();
+        if (latest is null) return "Could not reach GitHub, or no release has been published yet.";
+        if (!ReleaseCheck.IsNewer(latest.Version, AppInfo.Version)) return $"You have the latest version ({AppInfo.VersionText}).";
+        if (manual || settings.SkippedVersion != latest.Tag) AvailableUpdate = latest;
+        return $"Version {latest.Version.ToString(3)} is available.";
+    }
+
+    [RelayCommand]
+    private void DownloadUpdate()
+    {
+        if (AvailableUpdate is { } u) OpenUrl(u.SetupUrl ?? u.PageUrl);
+    }
+
+    [RelayCommand]
+    private void ReleaseNotes()
+    {
+        if (AvailableUpdate is { } u) OpenUrl(u.PageUrl);
+    }
+
+    [RelayCommand]
+    private void DismissUpdate()
+    {
+        if (AvailableUpdate is { } u) { State.Settings.SkippedVersion = u.Tag; SaveState(); }
+        AvailableUpdate = null;
+    }
+
+    public static void OpenUrl(string url)
+    {
+        if (url.StartsWith("https://github.com/", StringComparison.Ordinal))
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });
+    }
 
     public void SaveState()
     {

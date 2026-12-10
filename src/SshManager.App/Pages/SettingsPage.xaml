@@ -76,6 +76,32 @@
                 </StackPanel>
             </Border>
 
+            <TextBlock Text="About" Style="{StaticResource SectionTitle}" />
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <DockPanel>
+                        <Image DockPanel.Dock="Left" Source="pack://application:,,,/Assets/app.ico" Width="40" Height="40" Margin="0,0,12,0" />
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="SSH Manager" FontWeight="SemiBold" FontSize="15" />
+                            <TextBlock Text="{Binding VersionText}" Style="{StaticResource Hint}" />
+                        </StackPanel>
+                    </DockPanel>
+                    <DockPanel Margin="0,14,0,0">
+                        <ui:ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding CheckForUpdates}" />
+                        <StackPanel>
+                            <TextBlock Text="Tell me when a new version is out" FontWeight="SemiBold" />
+                            <TextBlock Text="Once a day at startup, asks GitHub for the latest release. Nothing else is sent, and nothing downloads by itself." Style="{StaticResource Hint}" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </DockPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                        <ui:Button Icon="{ui:SymbolIcon ArrowSync24}" Content="Check now" Command="{Binding CheckNowCommand}" Margin="0,0,8,0" />
+                        <ui:Button Icon="{ui:SymbolIcon Open24}" Content="Releases" Command="{Binding OpenReleasesCommand}" Margin="0,0,8,0" />
+                        <ui:Button Icon="{ui:SymbolIcon Code24}" Content="GitHub" Command="{Binding OpenGitHubCommand}" Margin="0,0,12,0" />
+                        <TextBlock Text="{Binding UpdateStatus}" Style="{StaticResource Hint}" VerticalAlignment="Center" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
             <TextBlock Text="Keyboard shortcuts" Style="{StaticResource SectionTitle}" />
             <Border Style="{StaticResource Card}">
                 <TextBlock Style="{StaticResource Hint}" FontSize="13" LineHeight="22"

@@ -26,7 +26,11 @@ public partial class MainWindow : FluentWindow
         DataContext = _vm;
 
         RestorePlacement(_vm.State.Window);
-        Loaded += (_, _) => ThemeService.Apply(_vm.State.Settings.Theme, this);
+        Loaded += async (_, _) =>
+        {
+            ThemeService.Apply(_vm.State.Settings.Theme, this);
+            try { await _vm.CheckForUpdatesAsync(manual: false); } catch { /* never block startup on the update check */ }
+        };
         _vm.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(ShellViewModel.IsPaletteOpen) && _vm.IsPaletteOpen)
