@@ -26,8 +26,17 @@
                        Visibility="{Binding IsBusy, Converter={StaticResource VisibleWhen}}">
                 <Run Text="{Binding Progress, Mode=OneWay}" /><Run Text=" / " /><Run Text="{Binding Total, Mode=OneWay}" />
             </TextBlock>
+            <CheckBox DockPanel.Dock="Right" Content="★ Favourites only" IsChecked="{Binding FavoritesOnly}" VerticalAlignment="Center" Margin="10,0,0,0"
+                      ToolTip="Show and check only the hosts you starred in the Hosts list — e.g. one main connection per server" />
             <TextBlock Text="{Binding Summary}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
         </DockPanel>
+
+        <Border DockPanel.Dock="Top" Margin="0,0,0,10" Padding="14,10" CornerRadius="8"
+                Background="{DynamicResource SystemFillColorAttentionBackgroundBrush}"
+                Visibility="{Binding NoFavorites, Converter={StaticResource VisibleWhen}}">
+            <TextBlock TextWrapping="Wrap"
+                       Text="No favourites yet. In the Hosts list, star the main connection for each server (the star on the host, or right-click ▸ Favourite on/off), then come back here." />
+        </Border>
 
         <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Margin="2,0,0,10" TextWrapping="Wrap"
                    Text="Worst first. Hosts that need a password or are offline show as unreachable. Click a card to open the host, or the refresh button to check just that one." />

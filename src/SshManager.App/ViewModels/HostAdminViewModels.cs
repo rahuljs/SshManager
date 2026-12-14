@@ -327,12 +327,30 @@ public sealed partial class DashboardViewModel : ObservableObject
     [ObservableProperty] private int _progress;
     [ObservableProperty] private int _total;
 
-    /// <summary>Keeps one row per connectable host, preserving earlier results.</summary>
+    /// <summary>Show and check only ★ favourites (remembered in state.json).</summary>
+    public bool FavoritesOnly
+    {
+        get => _hosts.State.Settings.DashboardFavoritesOnly;
+        set
+        {
+            if (value == FavoritesOnly) return;
+            _hosts.State.Settings.DashboardFavoritesOnly = value;
+            _hosts.SaveState();
+            OnPropertyChanged();
+            Sync();
+        }
+    }
+
+    /// <summary>Favourites only is on but nothing is starred yet.</summary>
+    public bool NoFavorites => FavoritesOnly && Rows.Count == 0;
+
+    /// <summary>Keeps one row per shown host (all connectable hosts, or only favourites), preserving earlier results.</summary>
     public void Sync()
     {
-        var hosts = _hosts.Hosts.Where(h => h.CanConnect).ToList();
+        var hosts = _hosts.Hosts.Where(h => h.CanConnect && (!FavoritesOnly || h.IsFavorite)).ToList();
         foreach (var row in Rows.Where(r => !hosts.Contains(r.Host)).ToList()) Rows.Remove(row);
         foreach (var h in hosts.Where(h => Rows.All(r => r.Host != h))) Rows.Add(new DashboardRow(h));
+        OnPropertyChanged(nameof(NoFavorites));
         UpdateSummary();
     }
 
@@ -414,8 +432,9 @@ public sealed partial class DashboardViewModel : ObservableObject
     private void UpdateSummary()
     {
         int checkedCount = Rows.Count(r => r.Status is not (DashboardStatus.NotChecked or DashboardStatus.Checking));
-        if (checkedCount == 0) { Summary = $"{Rows.Count} hosts"; return; }
-        var parts = new List<string> { $"{Rows.Count} hosts" };
+        var count = FavoritesOnly ? $"{Rows.Count} favourite{(Rows.Count == 1 ? "" : "s")}" : $"{Rows.Count} hosts";
+        if (checkedCount == 0) { Summary = count; return; }
+        var parts = new List<string> { count };
         void Add(DashboardStatus s, string label) { int n = Rows.Count(r => r.Status == s); if (n > 0) parts.Add($"{n} {label}"); }
         int healthy = Rows.Count(r => r.Status is DashboardStatus.Ok or DashboardStatus.Info);
         if (healthy > 0) parts.Add($"{healthy} healthy");

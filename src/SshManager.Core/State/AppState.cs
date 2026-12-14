@@ -20,6 +20,8 @@ public sealed class AppSettings
 
     /// <summary>Ask GitHub for the latest release at startup (at most once a day). Notify only.</summary>
     public bool CheckForUpdates { get; set; } = true;
+    /// <summary>Dashboard shows (and checks) only ★ favourite hosts.</summary>
+    public bool DashboardFavoritesOnly { get; set; }
     public DateTime? LastUpdateCheck { get; set; }
     /// <summary>A version the user dismissed; not announced again.</summary>
     public string? SkippedVersion { get; set; }
