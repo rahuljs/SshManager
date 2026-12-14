@@ -166,7 +166,10 @@ public partial class MainWindow : FluentWindow
     {
         if (Keyboard.FocusedElement is not DependencyObject focused) return;
         if (FindParent<ComboBox>(focused) is { } combo)
-            combo.GetBindingExpression(ComboBox.TextProperty)?.UpdateSource();
+        {
+            if (Services.UserEditCombo.GetEnabled(combo)) Services.UserEditCombo.Commit(combo);
+            else combo.GetBindingExpression(ComboBox.TextProperty)?.UpdateSource();
+        }
         else if (focused is System.Windows.Controls.TextBox tb)
             tb.GetBindingExpression(System.Windows.Controls.TextBox.TextProperty)?.UpdateSource();
     }

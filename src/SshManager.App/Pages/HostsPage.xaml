@@ -4,7 +4,8 @@
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
              xmlns:vm="clr-namespace:SshManager.App.ViewModels"
              xmlns:avalon="http://icsharpcode.net/sharpdevelop/avalonedit"
-             xmlns:local="clr-namespace:SshManager.App.Pages">
+             xmlns:local="clr-namespace:SshManager.App.Pages"
+             xmlns:svc="clr-namespace:SshManager.App.Services">
     <Grid>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="{Binding HostListWidth, Mode=TwoWay}" MinWidth="220" MaxWidth="700" />
@@ -233,7 +234,7 @@
 
                                     <StackPanel Grid.Column="2">
                                         <TextBlock Text="Group" Style="{StaticResource FieldLabel}" />
-                                        <ComboBox IsEditable="True" Text="{Binding Group}"
+                                        <ComboBox IsEditable="True" Text="{Binding Group, UpdateSourceTrigger=Explicit}" svc:UserEditCombo.Enabled="True"
                                                   ItemsSource="{Binding DataContext.Groups, RelativeSource={RelativeSource AncestorType=UserControl}}" />
 
                                         <TextBlock Text="Device type" Style="{StaticResource FieldLabel}" />
@@ -271,7 +272,7 @@
                                         <TextBlock Text="Start folder (Connect opens here)" Style="{StaticResource FieldLabel}" />
                                         <ComboBox IsEditable="True" FontFamily="Cascadia Mono, Consolas"
                                                   DataContext="{Binding DataContext.SelectedHost, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                  Text="{Binding StartFolder, UpdateSourceTrigger=LostFocus}" ItemsSource="{Binding SiteFolders}"
+                                                  Text="{Binding StartFolder, UpdateSourceTrigger=Explicit}" ItemsSource="{Binding SiteFolders}" svc:UserEditCombo.Enabled="True"
                                                   ToolTip="Empty = the home folder. Saved by SSH Manager only (not in the ssh config, so scp/sftp and other tools are unaffected)." />
                                         <DockPanel Margin="0,3,0,0">
                                             <ui:Button DockPanel.Dock="Right" Icon="{ui:SymbolIcon WindowConsole20}" Content="Add terminal entry to ssh config" Padding="8,3"
@@ -282,7 +283,7 @@
                                         </DockPanel>
 
                                         <TextBlock Text="Key (IdentityFile)" Style="{StaticResource FieldLabel}" />
-                                        <ComboBox IsEditable="True" Text="{Binding IdentityFile}"
+                                        <ComboBox IsEditable="True" Text="{Binding IdentityFile, UpdateSourceTrigger=Explicit}" svc:UserEditCombo.Enabled="True"
                                                   ItemsSource="{Binding DataContext.KeyFiles, RelativeSource={RelativeSource AncestorType=UserControl}}" />
                                         <TextBlock Text="{Binding IdentityFileWarning}" Style="{StaticResource FieldWarning}"
                                                    Visibility="{Binding IdentityFileWarning, Converter={StaticResource VisibleWhen}}" />
