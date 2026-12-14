@@ -46,8 +46,14 @@ public sealed class OpenSshCli
     /// </summary>
     public (List<string> Options, IReadOnlyDictionary<string, string>? Environment) LoginFor(string alias)
         => UsesSavedPassword(alias)
-            ? ([.. AskPass.PasswordOptions, "-o", "ConnectTimeout=8"], AskPass.Environment(AskPassProgram!, alias, interactive: false))
-            : (["-o", "BatchMode=yes", "-o", "ConnectTimeout=8"], null);
+            ? ([.. AskPass.PasswordOptions, .. NoRemoteCommand, "-o", "RequestTTY=no", "-o", "ConnectTimeout=8"], AskPass.Environment(AskPassProgram!, alias, interactive: false))
+            : (["-o", "BatchMode=yes", .. NoRemoteCommand, "-o", "RequestTTY=no", "-o", "ConnectTimeout=8"], null);
+
+    /// <summary>
+    /// Whenever SSH Manager sends its own command, a RemoteCommand in the host's config would make ssh refuse
+    /// ("Cannot execute command-line and remote command"); "none" switches it off for that call only.
+    /// </summary>
+    public static readonly IReadOnlyList<string> NoRemoteCommand = ["-o", "RemoteCommand=none"];
 
     /// <summary>"set" lines for a .cmd file so ssh in a visible terminal uses the saved password (empty if none).</summary>
     public string TerminalEnvironmentLines(string alias)
@@ -61,6 +67,9 @@ public sealed class OpenSshCli
 
     /// <summary>Extra ssh options for a terminal session with a saved password ("" if none).</summary>
     public string TerminalOptions(string alias) => UsesSavedPassword(alias) ? "-o NumberOfPasswordPrompts=1 " : "";
+
+    /// <summary>Terminal options for a call that sends its own command (also overrides a host's RemoteCommand).</summary>
+    public string CommandOptions(string alias) => TerminalOptions(alias) + "-o RemoteCommand=none ";
 
     private static string Resolve(string exe)
     {
@@ -193,7 +202,7 @@ public sealed class OpenSshCli
             var cmd = new System.Text.StringBuilder();
             cmd.AppendLine("@echo off");
             cmd.Append(TerminalEnvironmentLines(alias));
-            cmd.AppendLine($"\"{SshPath}\" {(remoteCommand is null ? "" : "-t ")}{TerminalOptions(alias)}{flag}\"{alias.Replace("%", "%%")}\"{tail}");
+            cmd.AppendLine($"\"{SshPath}\" {(remoteCommand is null ? TerminalOptions(alias) : "-t " + CommandOptions(alias))}{flag}\"{alias.Replace("%", "%%")}\"{tail}");
             cmd.AppendLine("if errorlevel 255 (echo. & echo If it says Permission denied, the saved password is wrong or changed: update it on the host's Settings tab. & pause)");
             cmd.AppendLine("(goto) 2>nul & del \"%~f0\"");
             var path = Path.Combine(Path.GetTempPath(), $"sshmanager-{Guid.NewGuid():N}.cmd");
@@ -202,7 +211,7 @@ public sealed class OpenSshCli
             return;
         }
         var sshArgs = new List<string>();
-        if (remoteCommand is not null) sshArgs.Add("-t");
+        if (remoteCommand is not null) { sshArgs.Add("-t"); sshArgs.AddRange(NoRemoteCommand); }
         if (configPath is not null) { sshArgs.Add("-F"); sshArgs.Add(configPath); }
         sshArgs.Add(alias);
         if (remoteCommand is not null) sshArgs.Add(remoteCommand);
@@ -251,7 +260,7 @@ public sealed class OpenSshCli
             foreach (var line in banner.Split('\n')) sb.AppendLine("echo " + Cmd(line.TrimEnd('\r')).Replace("&", "^&").Replace("<", "^<").Replace(">", "^>").Replace("|", "^|"));
         sb.AppendLine("echo.");
         sb.Append(TerminalEnvironmentLines(alias));
-        sb.AppendLine($"{Q(SshPath)} -t {TerminalOptions(alias)}{flag}{Q(alias)} {Q(Cmd(remoteCommand))}");
+        sb.AppendLine($"{Q(SshPath)} -t {CommandOptions(alias)}{flag}{Q(alias)} {Q(Cmd(remoteCommand))}");
         sb.AppendLine("echo.");
         sb.AppendLine("echo Finished (exit code %ERRORLEVEL%).");
         sb.AppendLine("pause");

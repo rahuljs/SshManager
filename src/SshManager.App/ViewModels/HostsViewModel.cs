@@ -341,8 +341,11 @@ public sealed partial class HostsViewModel : ObservableObject
     {
         var target = Target(item)!;
         if (!await EnsureSavedAsync(target, "connect")) return;
-        Session.Cli.OpenInTerminal(target.Alias, Session.SshFlagPath,
-            CommandScript.ConnectCommand(target.StartFolder, target.DeviceType == DeviceType.Windows));
+        // A host with its own RemoteCommand (e.g. a terminal entry) already decides where it opens.
+        var startCommand = target.Block.Get("RemoteCommand") is { Length: > 0 } rc && !rc.Equals("none", StringComparison.OrdinalIgnoreCase)
+            ? null
+            : CommandScript.ConnectCommand(target.StartFolder, target.DeviceType == DeviceType.Windows);
+        Session.Cli.OpenInTerminal(target.Alias, Session.SshFlagPath, startCommand);
         State.AddRecent(target.Alias);
         _saveState();
         RefreshRecent();

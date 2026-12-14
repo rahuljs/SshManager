@@ -109,7 +109,7 @@ public sealed class KeyService(OpenSshCli cli, string sshDirectory)
 
         var flag = configPath is null ? "" : $"-F {Q(configPath)} ";
         RunScript("Install key on " + alias,
-            cli.TerminalEnvironmentLines(alias) + $"{Q(cli.SshPath)} {cli.TerminalOptions(alias)}{flag}{Q(alias)} sh -s < {Q(scriptPath)}",
+            cli.TerminalEnvironmentLines(alias) + $"{Q(cli.SshPath)} {cli.CommandOptions(alias)}{flag}{Q(alias)} sh -s < {Q(scriptPath)}",
             cleanup: scriptPath);
     }
 

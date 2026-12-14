@@ -20,6 +20,8 @@ public sealed class TunnelSpec
         {
             "-N",
             "-o", "ExitOnForwardFailure=yes",
+            "-o", "RemoteCommand=none", // a host's RemoteCommand would otherwise run (or conflict) in the tunnel
+            "-o", "RequestTTY=no",
             "-o", "BatchMode=yes",
             "-o", "ServerAliveInterval=30",
             "-o", "ServerAliveCountMax=3",

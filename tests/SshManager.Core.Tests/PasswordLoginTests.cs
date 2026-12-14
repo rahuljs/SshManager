@@ -45,6 +45,8 @@ public class AskPassTests
 
         var (keyArgs, keyEnv) = cli.LoginFor("other");
         Assert.Contains("BatchMode=yes", keyArgs);
+        Assert.Contains("RemoteCommand=none", keyArgs); // a host's RemoteCommand must not break the app's own commands
+        Assert.Contains("RemoteCommand=none", args);
         Assert.Null(keyEnv);
         Assert.Equal("", cli.TerminalEnvironmentLines("other"));
         Assert.Contains("set \"SSH_ASKPASS_REQUIRE=force\"", cli.TerminalEnvironmentLines("web1"));
