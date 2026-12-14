@@ -72,6 +72,22 @@ public static partial class CommandScript
             : $"bash -c 'bash <(echo {b64} | base64 -d)'";
     }
 
+    /// <summary>
+    /// Interactive login that starts in <paramref name="folder"/>: change folder (or say it is missing and stay home),
+    /// then replace the script with the user's normal login shell. For <c>ssh -t</c>; null when no folder is set.
+    /// </summary>
+    public static string? ConnectCommand(string? folder, bool windows)
+    {
+        folder = folder?.Trim() ?? "";
+        if (folder.Length == 0 || folder == "~") return null;
+        if (windows)
+            return "powershell -NoLogo -NoExit -EncodedCommand " + Convert.ToBase64String(Encoding.Unicode.GetBytes(
+                $"Set-Location -LiteralPath {RemoteShell.PsQuote(folder)} -ErrorAction SilentlyContinue; if (-not $?) {{ Write-Warning 'SSH Manager: start folder not found, staying in the home folder.' }}"));
+        var body = $"cd -- {ShFolder(folder)} 2>/dev/null || echo \"SSH Manager: start folder {folder.Replace("\"", "")} not found - staying in the home folder.\"\n" +
+                   "exec \"${SHELL:-/bin/bash}\" -l\n";
+        return $"bash -c 'bash <(echo {Convert.ToBase64String(Encoding.UTF8.GetBytes(body))} | base64 -d)'";
+    }
+
     [GeneratedRegex(@"\brm\s+-[a-zA-Z]*[rf]|\breboot\b|\bshutdown\b|\bpoweroff\b|\bhalt\b|\bmkfs|\bdd\s+if=|\bdrop\s+(database|table)\b|\btruncate\b|\bmigrate:(fresh|reset|refresh)\b|\bchmod\s+-R\s+777|\bchown\s+-R|>\s*/dev/sd|\bkill(all)?\s+-9|\bgit\s+(reset\s+--hard|clean\s+-[a-z]*f|push\s+(-f|--force))|Remove-Item.*-Recurse|Stop-Computer|Restart-Computer|Format-Volume", RegexOptions.IgnoreCase)]
     private static partial Regex RiskyRx();
 

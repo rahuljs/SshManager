@@ -268,6 +268,13 @@
                                             </StackPanel>
                                         </Border>
 
+                                        <TextBlock Text="Start folder (Connect opens here)" Style="{StaticResource FieldLabel}" />
+                                        <ComboBox IsEditable="True" FontFamily="Cascadia Mono, Consolas"
+                                                  DataContext="{Binding DataContext.SelectedHost, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                  Text="{Binding StartFolder, UpdateSourceTrigger=LostFocus}" ItemsSource="{Binding SiteFolders}"
+                                                  ToolTip="Empty = the home folder. Saved by SSH Manager only (not in the ssh config, so scp/sftp and other tools are unaffected)." />
+                                        <TextBlock Style="{StaticResource Hint}" Margin="0,3,0,0" Text="Empty = home folder. Only SSH Manager's Connect uses it." />
+
                                         <TextBlock Text="Key (IdentityFile)" Style="{StaticResource FieldLabel}" />
                                         <ComboBox IsEditable="True" Text="{Binding IdentityFile}"
                                                   ItemsSource="{Binding DataContext.KeyFiles, RelativeSource={RelativeSource AncestorType=UserControl}}" />

@@ -181,8 +181,11 @@ public sealed class OpenSshCli
     }
 
     /// <summary>Opens an interactive session in Windows Terminal, or a console window if wt.exe is missing.</summary>
-    public void OpenInTerminal(string alias, string? configPath)
+    /// <param name="remoteCommand">Optional command run with a terminal (<c>ssh -t</c>), e.g. the start-folder script. Must not contain double quotes.</param>
+    public void OpenInTerminal(string alias, string? configPath, string? remoteCommand = null)
     {
+        if (remoteCommand is not null && remoteCommand.Contains('"')) throw new ArgumentException("Remote command must not contain double quotes.", nameof(remoteCommand));
+        var tail = remoteCommand is null ? "" : $" \"{remoteCommand.Replace("%", "%%")}\"";
         if (UsesSavedPassword(alias))
         {
             // Via a .cmd so ssh gets the helper variables (the password itself never leaves Credential Manager).
@@ -190,7 +193,7 @@ public sealed class OpenSshCli
             var cmd = new System.Text.StringBuilder();
             cmd.AppendLine("@echo off");
             cmd.Append(TerminalEnvironmentLines(alias));
-            cmd.AppendLine($"\"{SshPath}\" {TerminalOptions(alias)}{flag}\"{alias.Replace("%", "%%")}\"");
+            cmd.AppendLine($"\"{SshPath}\" {(remoteCommand is null ? "" : "-t ")}{TerminalOptions(alias)}{flag}\"{alias.Replace("%", "%%")}\"{tail}");
             cmd.AppendLine("if errorlevel 255 (echo. & echo If it says Permission denied, the saved password is wrong or changed: update it on the host's Settings tab. & pause)");
             cmd.AppendLine("(goto) 2>nul & del \"%~f0\"");
             var path = Path.Combine(Path.GetTempPath(), $"sshmanager-{Guid.NewGuid():N}.cmd");
@@ -199,8 +202,10 @@ public sealed class OpenSshCli
             return;
         }
         var sshArgs = new List<string>();
+        if (remoteCommand is not null) sshArgs.Add("-t");
         if (configPath is not null) { sshArgs.Add("-F"); sshArgs.Add(configPath); }
         sshArgs.Add(alias);
+        if (remoteCommand is not null) sshArgs.Add(remoteCommand);
         RunInTerminal(alias, SshPath, sshArgs);
     }
 

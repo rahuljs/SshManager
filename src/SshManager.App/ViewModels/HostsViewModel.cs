@@ -340,7 +340,8 @@ public sealed partial class HostsViewModel : ObservableObject
     {
         var target = Target(item)!;
         if (!await EnsureSavedAsync(target, "connect")) return;
-        Session.Cli.OpenInTerminal(target.Alias, Session.SshFlagPath);
+        Session.Cli.OpenInTerminal(target.Alias, Session.SshFlagPath,
+            CommandScript.ConnectCommand(target.StartFolder, target.DeviceType == DeviceType.Windows));
         State.AddRecent(target.Alias);
         _saveState();
         RefreshRecent();

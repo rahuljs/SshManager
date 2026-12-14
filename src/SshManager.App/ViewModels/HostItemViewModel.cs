@@ -85,6 +85,30 @@ public sealed partial class HostItemViewModel : ObservableObject
         ? "Saved password (Windows Credential Manager). Key login is still tried first."
         : "Key or ssh-agent. If this server asks for a password, set up key login or save the password.";
 
+    /// <summary>Folder Connect opens in. Kept in SSH Manager's state, not the ssh config (a RemoteCommand there would break scp/sftp and the checks).</summary>
+    public string StartFolder
+    {
+        get => _owner.State.StartFolders.TryGetValue(Alias, out var f) ? f : "";
+        set
+        {
+            var folder = (value ?? "").Trim();
+            if (folder == StartFolder) return;
+            if (folder.Length == 0) _owner.State.StartFolders.Remove(Alias);
+            else _owner.State.StartFolders[Alias] = folder;
+            _owner.SaveState();
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>Folders from the Commands tab's site list, offered for the start folder.</summary>
+    public IReadOnlyList<string> SiteFolders => _owner.State.SitesFor(Alias).Select(s => s.Folder).ToList();
+
+    public void RefreshStartFolder()
+    {
+        OnPropertyChanged(nameof(StartFolder));
+        OnPropertyChanged(nameof(SiteFolders));
+    }
+
     public void RefreshLogin()
     {
         OnPropertyChanged(nameof(HasSavedPassword));

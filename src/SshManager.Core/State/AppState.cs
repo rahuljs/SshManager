@@ -46,6 +46,9 @@ public sealed class AppState
     /// <summary>alias → saved commands.</summary>
     public Dictionary<string, List<SavedCommand>> Commands { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>alias → folder that Connect opens in (empty/missing = the login's home folder).</summary>
+    public Dictionary<string, string> StartFolders { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
     public List<SiteEntry> SitesFor(string alias) => Sites.TryGetValue(alias, out var l) ? l : Sites[alias] = new();
     public List<SavedCommand> CommandsFor(string alias) => Commands.TryGetValue(alias, out var l) ? l : Commands[alias] = new();
 
@@ -85,6 +88,7 @@ public sealed class AppState
         if (DeviceTypes.Remove(oldAlias, out var type)) DeviceTypes[newAlias] = type;
         if (Sites.Remove(oldAlias, out var sites)) Sites[newAlias] = sites;
         if (Commands.Remove(oldAlias, out var commands)) Commands[newAlias] = commands;
+        if (StartFolders.Remove(oldAlias, out var start)) StartFolders[newAlias] = start;
     }
 }
 
@@ -106,6 +110,7 @@ public sealed class AppStateStore(string? path = null)
             state.DeviceTypes = new Dictionary<string, string>(state.DeviceTypes ?? new(), StringComparer.OrdinalIgnoreCase);
             state.Sites = new Dictionary<string, List<SiteEntry>>(state.Sites ?? new(), StringComparer.OrdinalIgnoreCase);
             state.Commands = new Dictionary<string, List<SavedCommand>>(state.Commands ?? new(), StringComparer.OrdinalIgnoreCase);
+            state.StartFolders = new Dictionary<string, string>(state.StartFolders ?? new(), StringComparer.OrdinalIgnoreCase);
             return state;
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)

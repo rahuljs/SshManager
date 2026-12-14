@@ -68,6 +68,8 @@
 
             <StackPanel>
                 <DockPanel Margin="0,0,0,6">
+                    <ui:Button DockPanel.Dock="Right" Icon="{ui:SymbolIcon Pin20}" Padding="8,4" Margin="6,0,0,0"
+                               Command="{Binding UseAsStartFolderCommand}" ToolTip="Make Connect always open in this folder" />
                     <ui:Button DockPanel.Dock="Right" Icon="{ui:SymbolIcon WindowConsole20}" Content="Shell here" Padding="10,4" Margin="6,0,0,0"
                                Command="{Binding OpenShellHereCommand}" ToolTip="Open a terminal logged in to this folder" />
                     <TextBlock Text="Folder" VerticalAlignment="Center" Margin="0,0,8,0" />

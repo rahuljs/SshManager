@@ -158,6 +158,18 @@ public sealed partial class CommandsViewModel : ObservableObject
         LoadSites();
     }
 
+    /// <summary>Makes Connect (and the host list's Enter / double-click) open in this folder.</summary>
+    [RelayCommand]
+    private void UseAsStartFolder()
+    {
+        var folder = FolderOrHome;
+        _host.StartFolder = folder;
+        _host.RefreshStartFolder();
+        _owner.Toast.Success(folder.Length == 0
+            ? $"Connect opens {_host.Alias} in the home folder again."
+            : $"Connect now opens {_host.Alias} in {folder}.");
+    }
+
     [RelayCommand]
     private Task OpenShellHereAsync()
     {
