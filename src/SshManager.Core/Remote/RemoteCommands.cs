@@ -94,6 +94,26 @@ public static partial class CommandScript
         return $"bash -c 'bash <(echo {Convert.ToBase64String(Encoding.UTF8.GetBytes(body))} | base64 -d)'";
     }
 
+    /// <summary>
+    /// Value for an ssh config <c>RemoteCommand</c> that opens a login shell in <paramref name="folder"/>
+    /// (or stays home with a note if it is missing). % is doubled because ssh expands %-tokens in RemoteCommand.
+    /// </summary>
+    public static string ShellEntryCommand(string folder)
+    {
+        folder = folder.Trim();
+        var shown = folder.Replace("'", "");
+        return ($"cd -- {ShFolder(folder)} 2>/dev/null || echo 'SSH Manager: {shown} not found - staying in the home folder'; exec $SHELL -l")
+            .Replace("%", "%%");
+    }
+
+    /// <summary>Host alias for the terminal entry: webapp + /home/webapp/www → webapp-www.</summary>
+    public static string ShellEntryAlias(string alias, string folder)
+    {
+        var last = folder.Replace('\\', '/').TrimEnd('/').Split('/', StringSplitOptions.RemoveEmptyEntries).LastOrDefault() ?? "shell";
+        if (last == "~" || last.Length == 0) last = "shell";
+        return SitesProbe.AliasFor(alias + "-" + last);
+    }
+
     [GeneratedRegex(@"\brm\s+-[a-zA-Z]*[rf]|\breboot\b|\bshutdown\b|\bpoweroff\b|\bhalt\b|\bmkfs|\bdd\s+if=|\bdrop\s+(database|table)\b|\btruncate\b|\bmigrate:(fresh|reset|refresh)\b|\bchmod\s+-R\s+777|\bchown\s+-R|>\s*/dev/sd|\bkill(all)?\s+-9|\bgit\s+(reset\s+--hard|clean\s+-[a-z]*f|push\s+(-f|--force))|Remove-Item.*-Recurse|Stop-Computer|Restart-Computer|Format-Volume", RegexOptions.IgnoreCase)]
     private static partial Regex RiskyRx();
 

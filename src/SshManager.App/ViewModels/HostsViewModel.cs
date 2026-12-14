@@ -189,6 +189,7 @@ public sealed partial class HostsViewModel : ObservableObject
         SavePasswordCommand.NotifyCanExecuteChanged();
         ForgetPasswordCommand.NotifyCanExecuteChanged();
         SetUpKeyLoginCommand.NotifyCanExecuteChanged();
+        CreateShellEntryCommand.NotifyCanExecuteChanged();
     }
 
     // ---------- CRUD ----------
@@ -507,6 +508,46 @@ public sealed partial class HostsViewModel : ObservableObject
         _saveState();
         Rebuild(last);
         return created;
+    }
+
+    /// <summary>
+    /// Writes a second host to the ssh config that opens a shell in the start folder (RemoteCommand + RequestTTY),
+    /// so `ssh name` in any terminal lands there. The original host stays untouched for scp/sftp/git and the app's checks.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanUseSsh))]
+    private void CreateShellEntry(HostItemViewModel? item)
+    {
+        var target = Target(item)!;
+        var folder = target.StartFolder.Trim();
+        if (folder.Length == 0 || folder == "~")
+        {
+            _dialogs.Info("Set a start folder first", "Type the folder in Start folder (or pin a site on the Commands tab), then try again.");
+            return;
+        }
+        if (target.DeviceType == DeviceType.Windows)
+        {
+            _dialogs.Info("Linux servers only", "Terminal entries use a Linux shell command. For Windows servers use Connect in SSH Manager, which opens in the start folder.");
+            return;
+        }
+
+        var name = UniqueAlias(CommandScript.ShellEntryAlias(target.Alias, folder));
+        var remote = CommandScript.ShellEntryCommand(folder);
+        var preview = $"Host {name}\n    (same HostName, User, Port and key as {target.Alias})\n    RequestTTY yes\n    RemoteCommand {remote}";
+        if (!_dialogs.Confirm("Add terminal entry to ssh config",
+                $"This adds a new host to your ssh config:\n\n{preview}\n\n" +
+                $"Then `ssh {name}` in any terminal (Windows Terminal, PowerShell, VS Code's terminal) opens a shell in {folder}.\n\n" +
+                $"Keep using {target.Alias} for scp, sftp, WinSCP, git, VS Code Remote and SSH Manager's tabs: an entry with RemoteCommand can only open a shell.\n\n" +
+                "It is written when you press Save.", "Add")) return;
+
+        var doc = SourceDoc(target.Block);
+        var copy = doc.Duplicate(target.Block, name);
+        copy.Set("RequestTTY", "yes", doc.NewLine);
+        copy.Set("RemoteCommand", remote, doc.NewLine);
+        State.SetDeviceType(name, target.DeviceType);
+        Session.Commit();
+        _saveState();
+        Rebuild(copy);
+        _toast.Show($"Added {name}. Press Save to write it to the ssh config, then run: ssh {name}", ToastKind.Success, seconds: 15);
     }
 
     internal DialogService Dialogs => _dialogs;

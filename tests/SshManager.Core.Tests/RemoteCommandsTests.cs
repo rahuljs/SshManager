@@ -133,6 +133,24 @@ public class ConnectCommandTests
     }
 }
 
+public class ShellEntryTests
+{
+    [Theory]
+    [InlineData("webapp", "/home/webapp/www/", "webapp-www")]
+    [InlineData("web1", "~", "web1-shell")]
+    [InlineData("web1", "/var/www/shop.example.com", "web1-shop.example.com")]
+    public void Entry_is_named_after_the_folder(string alias, string folder, string expected)
+        => Assert.Equal(expected, CommandScript.ShellEntryAlias(alias, folder));
+
+    [Fact]
+    public void Percent_is_escaped_for_ssh_config_tokens()
+    {
+        var rc = CommandScript.ShellEntryCommand("/srv/100%site");
+        Assert.Contains("cd -- '/srv/100%%site'", rc);
+        Assert.EndsWith("exec $SHELL -l", rc);
+    }
+}
+
 public class CommandStateTests
 {
     [Fact]

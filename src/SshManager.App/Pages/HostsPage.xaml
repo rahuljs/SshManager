@@ -273,7 +273,13 @@
                                                   DataContext="{Binding DataContext.SelectedHost, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                   Text="{Binding StartFolder, UpdateSourceTrigger=LostFocus}" ItemsSource="{Binding SiteFolders}"
                                                   ToolTip="Empty = the home folder. Saved by SSH Manager only (not in the ssh config, so scp/sftp and other tools are unaffected)." />
-                                        <TextBlock Style="{StaticResource Hint}" Margin="0,3,0,0" Text="Empty = home folder. Only SSH Manager's Connect uses it." />
+                                        <DockPanel Margin="0,3,0,0">
+                                            <ui:Button DockPanel.Dock="Right" Icon="{ui:SymbolIcon WindowConsole20}" Content="Add terminal entry to ssh config" Padding="8,3"
+                                                       Command="{Binding DataContext.CreateShellEntryCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                       ToolTip="Adds a second host (e.g. name-www) so 'ssh name-www' in any terminal opens in this folder" />
+                                            <TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center" TextWrapping="Wrap"
+                                                       Text="Empty = home folder. Used by SSH Manager's Connect; for other terminals add a terminal entry." />
+                                        </DockPanel>
 
                                         <TextBlock Text="Key (IdentityFile)" Style="{StaticResource FieldLabel}" />
                                         <ComboBox IsEditable="True" Text="{Binding IdentityFile}"
