@@ -169,7 +169,7 @@ public sealed partial class KeysViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void InstallOnServer(KeyItemViewModel? key)
+    private async Task InstallOnServerAsync(KeyItemViewModel? key)
     {
         if (key is null || !key.CanUsePublic) return;
         var hosts = _hosts.Hosts.Where(h => h.CanConnect).Select(h => h.Alias).ToList();
@@ -178,7 +178,8 @@ public sealed partial class KeysViewModel : ObservableObject
             () => string.IsNullOrEmpty(model.Selected) ? "Choose a host." : null);
         if (!ok || model.Selected is null) return;
 
-        if (_session.IsDirty) _toast.Warning("Using the saved config — save first if this host has unsaved edits.");
+        var host = _hosts.Hosts.FirstOrDefault(h => h.Alias == model.Selected);
+        if (host is not null && !await _hosts.EnsureSavedAsync(host, "install the key")) return;
         _keys.InstallOnServer(key.Info, model.Selected, _session.SshFlagPath);
     }
 

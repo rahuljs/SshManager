@@ -296,15 +296,54 @@ public sealed partial class HostsViewModel : ObservableObject
 
     private bool CanUseSsh(HostItemViewModel? item) => Target(item) is { CanConnect: true };
 
+    /// <summary>Set by the shell: runs the normal Save (review dialog, conflict check).</summary>
+    internal Func<Task>? SaveConfig { get; set; }
+
+    /// <summary>
+    /// Terminals run ssh against the saved config file. If this host is new or edited and not saved yet,
+    /// offer to save first (a new host would otherwise fail with "Could not resolve hostname").
+    /// Returns false when the user cancels or the save did not happen.
+    /// </summary>
+    internal async Task<bool> EnsureSavedAsync(HostItemViewModel host, string action)
+    {
+        if (Session.TrySourceOf(host.Block) is null) return true;
+        bool isNew = !Session.HasSavedVersion(host.Block);
+        if (!isNew && !Session.IsBlockModified(host.Block)) return true;
+
+        if (isNew)
+        {
+            if (!_dialogs.Confirm("Save first",
+                    $"{host.Alias} isn't saved to your ssh config yet, so ssh can't find it.\n\nSave the config now and {action}?",
+                    "Save and continue")) return false;
+        }
+        else
+        {
+            var choice = _dialogs.Ask("Unsaved changes",
+                $"{host.Alias} has changes that aren't saved. ssh uses the saved config file.\n\nSave now and {action} with your changes?",
+                "Save and continue", "Use saved version");
+            if (choice == DialogChoice.Secondary) return true;
+            if (choice != DialogChoice.Primary) return false;
+        }
+
+        if (SaveConfig is null) { _toast.Warning("Save your changes (Ctrl+S), then try again."); return false; }
+        await SaveConfig();
+        if (!Session.HasSavedVersion(host.Block) || Session.IsBlockModified(host.Block))
+        {
+            _toast.Warning("Not saved, so nothing was opened.");
+            return false;
+        }
+        return true;
+    }
+
     [RelayCommand(CanExecute = nameof(CanUseSsh))]
-    private void Connect(HostItemViewModel? item)
+    private async Task ConnectAsync(HostItemViewModel? item)
     {
         var target = Target(item)!;
+        if (!await EnsureSavedAsync(target, "connect")) return;
         Session.Cli.OpenInTerminal(target.Alias, Session.SshFlagPath);
         State.AddRecent(target.Alias);
         _saveState();
         RefreshRecent();
-        if (Session.IsDirty) _toast.Warning("Connected using the saved file — save to use your latest edits.");
     }
 
     [RelayCommand(CanExecute = nameof(CanUseSsh))]
@@ -411,11 +450,7 @@ public sealed partial class HostsViewModel : ObservableObject
     private async Task SetUpKeyLoginAsync(HostItemViewModel? item)
     {
         var target = Target(item)!;
-        if (!Session.HasSavedVersion(target.Block) || Session.IsBlockModified(target.Block))
-        {
-            _dialogs.Info("Save first", $"Save your changes (Ctrl+S) so the terminal can find {target.Alias}, then press Set up key login again.");
-            return;
-        }
+        if (!await EnsureSavedAsync(target, "set up key login")) return;
 
         var choice = KeyLoginSetup.Choose(target.Block.Get("IdentityFile"), Session.SshDirectory, File.Exists);
         if (choice.Problem is not null) { _dialogs.Info("Can't set up key login", choice.Problem); return; }
@@ -450,13 +485,15 @@ public sealed partial class HostsViewModel : ObservableObject
     internal ToastService Toast => _toast;
 
     /// <summary>Runs a changing command on a host in a visible terminal (sudo password and confirmations happen there).</summary>
-    internal void RunOnServer(HostItemViewModel host, string title, string command, string banner)
+    internal void RunOnServer(HostItemViewModel host, string title, string command, string banner) => _ = RunOnServerAsync(host, title, command, banner);
+
+    private async Task RunOnServerAsync(HostItemViewModel host, string title, string command, string banner)
     {
         try
         {
+            if (!await EnsureSavedAsync(host, "open the terminal")) return;
             Session.Cli.RunRemoteInTerminal($"{title} — {host.Alias}", host.Alias, Session.SshFlagPath, command, banner);
-            if (Session.IsDirty) _toast.Warning("Opened a terminal using the saved config (save to use your latest edits). Press Refresh here when it finishes.");
-            else _toast.Show("Opened a terminal — follow it there, then press Refresh here.", ToastKind.Info);
+            _toast.Show("Opened a terminal — follow it there, then press Refresh here.", ToastKind.Info);
         }
         catch (Exception ex)
         {

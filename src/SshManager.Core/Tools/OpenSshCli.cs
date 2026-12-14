@@ -191,7 +191,7 @@ public sealed class OpenSshCli
             cmd.AppendLine("@echo off");
             cmd.Append(TerminalEnvironmentLines(alias));
             cmd.AppendLine($"\"{SshPath}\" {TerminalOptions(alias)}{flag}\"{alias.Replace("%", "%%")}\"");
-            cmd.AppendLine("if errorlevel 255 (echo. & echo If the saved password was rejected, update it on the host's Settings tab. & pause)");
+            cmd.AppendLine("if errorlevel 255 (echo. & echo If it says Permission denied, the saved password is wrong or changed: update it on the host's Settings tab. & pause)");
             cmd.AppendLine("(goto) 2>nul & del \"%~f0\"");
             var path = Path.Combine(Path.GetTempPath(), $"sshmanager-{Guid.NewGuid():N}.cmd");
             File.WriteAllText(path, cmd.ToString(), new System.Text.UTF8Encoding(false));

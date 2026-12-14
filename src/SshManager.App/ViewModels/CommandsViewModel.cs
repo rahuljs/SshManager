@@ -159,10 +159,10 @@ public sealed partial class CommandsViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void OpenShellHere()
+    private Task OpenShellHereAsync()
     {
         // A login shell in the site's folder, in a terminal.
-        RunTerminal(IsWindows ? "powershell -NoLogo" : "exec bash -l", "Shell");
+        return RunTerminalAsync(IsWindows ? "powershell -NoLogo" : "exec bash -l", "Shell");
     }
 
     // ---------- run ----------
@@ -187,7 +187,7 @@ public sealed partial class CommandsViewModel : ObservableObject
         if (c is null || IsRunning) return;
         CommandText = c.Command;
         SelectFolder(c.Folder);
-        if (c.InTerminal) { RunTerminal(c.Command, c.Name, c.AskFirst); return; }
+        if (c.InTerminal) { await RunTerminalAsync(c.Command, c.Name, c.AskFirst); return; }
         await RunInternalAsync(c.Command, c.Name, c.AskFirst);
     }
 
@@ -202,7 +202,7 @@ public sealed partial class CommandsViewModel : ObservableObject
             var choice = _owner.Dialogs.Ask("Needs a terminal?",
                 "This command may ask for a password or need a full screen (sudo, top, nano, tail -f ...). Output here can't answer prompts.",
                 "Run in terminal", "Run here anyway");
-            if (choice == DialogChoice.Primary) { RunTerminal(command, "Command"); return; }
+            if (choice == DialogChoice.Primary) { await RunTerminalAsync(command, "Command"); return; }
             if (choice != DialogChoice.Secondary) return;
         }
         await RunInternalAsync(command, null, askFirst: false);
@@ -292,18 +292,18 @@ public sealed partial class CommandsViewModel : ObservableObject
     private void Stop() => _cts?.Cancel();
 
     [RelayCommand(CanExecute = nameof(CanRunTerminal))]
-    private void RunInTerminal() => RunTerminal(CommandText.Trim(), "Command");
+    private Task RunInTerminalAsync() => RunTerminalAsync(CommandText.Trim(), "Command");
 
     private bool CanRunTerminal() => CommandText.Trim().Length > 0;
 
-    private void RunTerminal(string command, string title, bool askFirst = false)
+    private async Task RunTerminalAsync(string command, string title, bool askFirst = false)
     {
         if (command.Length == 0 || !_host.CanConnect) return;
         if (!Confirmed(command, askFirst)) return;
         try
         {
+            if (!await _owner.EnsureSavedAsync(_host, "open the terminal")) return;
             _owner.Session.Cli.RunCommandInTerminal($"{title} — {_host.Alias}", _host.Alias, _owner.Session.SshFlagPath, FolderOrHome, command, IsWindows);
-            if (_owner.Session.IsDirty) _owner.Toast.Warning("Opened a terminal using the saved config (save to use your latest edits).");
         }
         catch (Exception ex)
         {

@@ -32,6 +32,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
             HasSavedPassword = alias => CredentialStore.Exists(alias),
         });
         Hosts = new HostsViewModel(Session, State, SaveState, Toast, Dialogs);
+        Hosts.SaveConfig = () => SaveCommand.ExecuteAsync(null);
         Settings = new SettingsViewModel(State, SaveState, Session, _store.Path, applyTheme, () => CheckForUpdatesAsync(manual: true));
         Keys = new KeysViewModel(Session, Toast, Dialogs, Hosts);
         Tunnels = new TunnelsViewModel(Session, State, SaveState, Toast, Dialogs, Hosts);
