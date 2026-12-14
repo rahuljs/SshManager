@@ -499,7 +499,10 @@ public sealed partial class HostsViewModel : ObservableObject
         {
             var alias = UniqueAlias(SitesProbe.AliasFor(site.Name));
             var copy = doc.Duplicate(source.Block, alias);
-            if (loginAsOwner && site.Owner.Length > 0 && site.Owner != "root") copy.Set("User", site.Owner, doc.NewLine);
+            bool asOwner = loginAsOwner && site.Owner.Length > 0 && site.Owner != "root";
+            if (asOwner) copy.Set("User", site.Owner, doc.NewLine);
+            // Same server, same user: the password saved for the source host (opt-in) is the same password.
+            else CopySavedPassword(source.Alias, alias);
             State.StartFolders[alias] = site.Folder;
             State.SitesFor(alias).Add(new SiteEntry { Name = site.Name, Folder = site.Folder, Kinds = site.Kinds.ToList(), Source = site.Source, Owner = site.Owner, Aliases = site.Aliases.ToList() });
             State.SetDeviceType(alias, source.DeviceType);
@@ -511,6 +514,15 @@ public sealed partial class HostsViewModel : ObservableObject
         _saveState();
         Rebuild(last);
         return created;
+    }
+
+    private static void CopySavedPassword(string fromAlias, string toAlias)
+    {
+        try
+        {
+            if (CredentialStore.Read(fromAlias) is { } password) CredentialStore.Save(toAlias, password);
+        }
+        catch (Exception) { /* the new host can still use Save password itself */ }
     }
 
     /// <summary>
