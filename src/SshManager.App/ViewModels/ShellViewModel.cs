@@ -36,11 +36,13 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         Settings = new SettingsViewModel(State, SaveState, Session, _store.Path, applyTheme, () => CheckForUpdatesAsync(manual: true));
         Keys = new KeysViewModel(Session, Toast, Dialogs, Hosts);
         Tunnels = new TunnelsViewModel(Session, State, SaveState, Toast, Dialogs, Hosts);
+        Sites = new SitesViewModel(Hosts);
         Dashboard = new DashboardViewModel(Hosts, host => { Hosts.SearchText = ""; Hosts.SelectedHost = host; ShowHosts(); });
 
         Pages =
         [
             new NavItem("Hosts", SymbolRegular.Server24, Hosts),
+            new NavItem("Sites", SymbolRegular.Globe24, Sites),
             new NavItem("Dashboard", SymbolRegular.Board24, Dashboard),
             new NavItem("Keys", SymbolRegular.Key24, Keys),
             new NavItem("Tunnels", SymbolRegular.ArrowSwap24, Tunnels),
@@ -69,10 +71,12 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     public KeysViewModel Keys { get; }
     public TunnelsViewModel Tunnels { get; }
     public DashboardViewModel Dashboard { get; }
+    public SitesViewModel Sites { get; }
 
     partial void OnSelectedPageChanged(NavItem value)
     {
         if (value.Page == Dashboard) Dashboard.Sync();
+        if (value.Page == Sites) Sites.Sync();
     }
 
     /// <summary>Connect by alias (tray menu, palette). Uses the host list so recents/state update too.</summary>

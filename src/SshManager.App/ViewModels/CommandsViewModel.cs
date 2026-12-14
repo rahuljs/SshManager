@@ -159,29 +159,7 @@ public sealed partial class CommandsViewModel : ObservableObject
     private void CopyAsConnection(SiteItem? item)
     {
         if (item is null || item.IsHome) return;
-        var site = item.Entry;
-        var user = _host.Block.Get("User") ?? "";
-        bool ownerOption = site.Owner.Length > 0 && site.Owner != "root" && !site.Owner.Equals(user, StringComparison.Ordinal);
-        var alias = SitesProbe.AliasFor(site.Name);
-        var message = $"Create a new connection \"{alias}\" that logs in like {_host.Alias}" + (user.Length > 0 ? $" (as {user})" : "") +
-                      $" and opens in\n{site.Folder}." +
-                      (ownerOption ? $"\n\nOr log in as the folder's owner, {site.Owner}. That user needs its own key or password (use Set up key login on the new host)." : "") +
-                      "\n\nNothing is saved until you press Save.";
-        bool asOwner;
-        if (ownerOption)
-        {
-            var choice = _owner.Dialogs.Ask("Copy as new connection", message, $"Create (as {(user.Length > 0 ? user : "same user")})", $"Create as {site.Owner}");
-            if (choice == DialogChoice.Primary) asOwner = false;
-            else if (choice == DialogChoice.Secondary) asOwner = true;
-            else return;
-        }
-        else
-        {
-            if (!_owner.Dialogs.Confirm("Copy as new connection", message, "Create")) return;
-            asOwner = false;
-        }
-        var created = _owner.CreateConnectionsFromSites(_host, [site], asOwner);
-        if (created.Count > 0) _owner.Toast.Success($"Created {created[0]}. Press Save to write it to the ssh config.");
+        _owner.CopySiteAsConnection(_host, item.Entry);
     }
 
     [RelayCommand]

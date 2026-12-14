@@ -514,6 +514,56 @@ public sealed partial class HostsViewModel : ObservableObject
     }
 
     /// <summary>
+    /// Asks (same user, or the folder's owner) and creates one connection for <paramref name="site"/>. Returns the new alias, or null.
+    /// </summary>
+    internal string? CopySiteAsConnection(HostItemViewModel source, SiteEntry site)
+    {
+        var user = source.Block.Get("User") ?? "";
+        bool ownerOption = site.Owner.Length > 0 && site.Owner != "root" && !site.Owner.Equals(user, StringComparison.Ordinal);
+        var alias = UniqueAlias(SitesProbe.AliasFor(site.Name));
+        var message = $"Create a new connection \"{alias}\" that logs in like {source.Alias}" + (user.Length > 0 ? $" (as {user})" : "") +
+                      $" and opens in\n{site.Folder}." +
+                      (ownerOption ? $"\n\nOr log in as the folder's owner, {site.Owner}. That user needs its own key or password (use Set up key login on the new host)." : "") +
+                      "\n\nNothing is saved until you press Save.";
+        bool asOwner;
+        if (ownerOption)
+        {
+            var choice = _dialogs.Ask("New connection", message, $"Create (as {(user.Length > 0 ? user : "same user")})", $"Create as {site.Owner}");
+            if (choice == DialogChoice.Primary) asOwner = false;
+            else if (choice == DialogChoice.Secondary) asOwner = true;
+            else return null;
+        }
+        else
+        {
+            if (!_dialogs.Confirm("New connection", message, "Create")) return null;
+            asOwner = false;
+        }
+        var created = CreateConnectionsFromSites(source, [site], asOwner);
+        if (created.Count == 0) return null;
+        _toast.Show($"Created {created[0]}. Press Save to write it to the ssh config.", ToastKind.Success, "Save now", () => SaveConfig?.Invoke(), seconds: 10);
+        return created[0];
+    }
+
+    /// <summary>A login shell in <paramref name="folder"/> on <paramref name="host"/>, in a terminal window.</summary>
+    internal async Task OpenShellInAsync(HostItemViewModel host, string folder)
+    {
+        if (!host.CanConnect) return;
+        try
+        {
+            if (!await EnsureSavedAsync(host, "open the terminal")) return;
+            // Same as Connect, but in this folder (the user's normal login shell; a missing folder stays home with a note).
+            Session.Cli.OpenInTerminal(host.Alias, Session.SshFlagPath, CommandScript.ConnectCommand(folder, host.DeviceType == DeviceType.Windows));
+            State.AddRecent(host.Alias);
+            _saveState();
+            RefreshRecent();
+        }
+        catch (Exception ex)
+        {
+            _toast.Error(ex.Message);
+        }
+    }
+
+    /// <summary>
     /// Writes a second host to the ssh config that opens a shell in the start folder (RemoteCommand + RequestTTY),
     /// so `ssh name` in any terminal lands there. The original host stays untouched for scp/sftp/git and the app's checks.
     /// </summary>

@@ -49,6 +49,9 @@ public sealed class AppState
     /// <summary>alias → folder that Connect opens in (empty/missing = the login's home folder).</summary>
     public Dictionary<string, string> StartFolders { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>alias → last vhost scan (Sites page). Kept apart from Sites so a scan never clutters a host's own list.</summary>
+    public Dictionary<string, SiteScan> SiteScans { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
     public List<SiteEntry> SitesFor(string alias) => Sites.TryGetValue(alias, out var l) ? l : Sites[alias] = new();
     public List<SavedCommand> CommandsFor(string alias) => Commands.TryGetValue(alias, out var l) ? l : Commands[alias] = new();
 
@@ -89,7 +92,15 @@ public sealed class AppState
         if (Sites.Remove(oldAlias, out var sites)) Sites[newAlias] = sites;
         if (Commands.Remove(oldAlias, out var commands)) Commands[newAlias] = commands;
         if (StartFolders.Remove(oldAlias, out var start)) StartFolders[newAlias] = start;
+        if (SiteScans.Remove(oldAlias, out var scan)) SiteScans[newAlias] = scan;
     }
+}
+
+/// <summary>Sites found on a server by its last scan.</summary>
+public sealed class SiteScan
+{
+    public DateTime When { get; set; }
+    public List<SiteEntry> Sites { get; set; } = new();
 }
 
 public sealed class AppStateStore(string? path = null)
@@ -111,6 +122,7 @@ public sealed class AppStateStore(string? path = null)
             state.Sites = new Dictionary<string, List<SiteEntry>>(state.Sites ?? new(), StringComparer.OrdinalIgnoreCase);
             state.Commands = new Dictionary<string, List<SavedCommand>>(state.Commands ?? new(), StringComparer.OrdinalIgnoreCase);
             state.StartFolders = new Dictionary<string, string>(state.StartFolders ?? new(), StringComparer.OrdinalIgnoreCase);
+            state.SiteScans = new Dictionary<string, SiteScan>(state.SiteScans ?? new(), StringComparer.OrdinalIgnoreCase);
             return state;
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)

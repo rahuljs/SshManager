@@ -44,6 +44,16 @@ Requires Windows 10 1809 or later (x64) and the built-in OpenSSH client.
   sudo passwords and prompts. Commands travel base64-encoded, so quotes, `$` and `%` arrive exactly as typed.
 - Save commands per site (with *ask before running*). Deletes, reboots, force-pushes and similar are always confirmed.
 
+**Sites tab** (every hosted site on every server in one list)
+- **Scan** one server or all of them (read-only; hosts that reach the same address as the same user are scanned once).
+  Results are kept, grouped by server, and searchable by domain, folder or owner.
+- Per site: **open a shell in its folder**, **new connection** (a saved host that logs in like the server and opens
+  there, optionally as the folder's owner), **open in VS Code** (Remote - SSH), **open website**, add it to the host's
+  Commands tab, or use it as the host's start folder.
+- **Browse files**: a read-only folder browser (sizes, dates, owners; double-click to go in, Backspace to go up,
+  type a path). Double-click a file for a read-only preview of its first 256 KB. Shell, new connection and VS Code
+  work for any folder you browse to.
+
 **Password servers**
 - **Set up key login** (recommended): one click creates or picks a key and opens a terminal where you type the
   server password once; the key is added to `authorized_keys` and the password is never needed again.
