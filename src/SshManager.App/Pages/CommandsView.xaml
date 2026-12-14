@@ -15,9 +15,9 @@
         <!-- ===== Sites ===== -->
         <DockPanel>
             <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
-                <ui:Button Icon="{ui:SymbolIcon GlobeSearch24}" Content="Find sites" Padding="10,4" Margin="0,0,6,4"
+                <ui:Button Icon="{ui:SymbolIcon GlobeSearch24}" Content="Scan vhosts" Padding="10,4" Margin="0,0,6,4"
                            Command="{Binding FindSitesCommand}" IsEnabled="{Binding IsFinding, Converter={StaticResource Invert}}"
-                           ToolTip="Read-only: looks at nginx / Apache / IIS configs and the usual web folders" />
+                           ToolTip="Read-only: reads cPanel, nginx, Apache and IIS sites and the usual web folders, then lets you pick paths to add or copy as new connections" />
                 <ui:Button Icon="{ui:SymbolIcon FolderAdd24}" Content="Add folder" Padding="10,4" Margin="0,0,0,4" Command="{Binding AddSiteCommand}" />
             </WrapPanel>
             <ProgressBar DockPanel.Dock="Top" IsIndeterminate="True" Height="3" Margin="0,0,0,6"
@@ -32,7 +32,18 @@
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                     <ListBox.ItemTemplate>
                         <DataTemplate DataType="{x:Type vm:SiteItem}">
-                            <DockPanel ToolTip="{Binding Folder}">
+                            <DockPanel ToolTip="{Binding Folder}" Background="Transparent" Tag="{Binding DataContext, ElementName=Root}">
+                                <DockPanel.ContextMenu>
+                                    <ContextMenu DataContext="{Binding PlacementTarget.Tag, RelativeSource={RelativeSource Self}}">
+                                        <MenuItem Header="Copy as new connection…" Command="{Binding CopyAsConnectionCommand}"
+                                                  CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                        <MenuItem Header="Use as start folder for Connect" Command="{Binding UseSiteAsStartFolderCommand}"
+                                                  CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                        <Separator />
+                                        <MenuItem Header="Remove from list" Command="{Binding RemoveSiteCommand}"
+                                                  CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                    </ContextMenu>
+                                </DockPanel.ContextMenu>
                                 <ui:Button x:Name="Remove" DockPanel.Dock="Right" Appearance="Transparent" Padding="4" Icon="{ui:SymbolIcon Dismiss16}"
                                            ToolTip="Remove from this list (nothing changes on the server)" Visibility="Collapsed"
                                            Command="{Binding DataContext.RemoveSiteCommand, ElementName=Root}" CommandParameter="{Binding}" />
@@ -40,6 +51,8 @@
                                     <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                                     <TextBlock Text="{Binding Folder}" FontSize="11" FontFamily="Cascadia Mono, Consolas" Opacity="0.75" TextTrimming="CharacterEllipsis" />
                                     <TextBlock Text="{Binding Detail}" FontSize="11" Opacity="0.6" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding Entry.AliasesText}" FontSize="11" Opacity="0.6" TextTrimming="CharacterEllipsis" ToolTip="{Binding Entry.AliasesText}"
+                                               Visibility="{Binding Entry.AliasesText, Converter={StaticResource VisibleWhen}}" />
                                 </StackPanel>
                             </DockPanel>
                             <DataTemplate.Triggers>

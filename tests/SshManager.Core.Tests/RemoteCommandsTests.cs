@@ -80,6 +80,26 @@ public class SitesProbeTests
         Assert.Equal(["git", "laravel"], sites[1].Kinds);
     }
 
+    [Fact]
+    public void Owner_and_shared_domains_are_kept()
+    {
+        var output = string.Join("\n",
+            "SITE\tshop.example\t/home/web/public_html\tgit,laravel\tcpanel\tweb",
+            "SITE\tschools.shop.example\t/home/web/public_html\tgit,laravel\tcpanel\tweb",
+            "SITE\t\t/home/web/public_html\tgit,laravel\tdir\tweb",
+            "SITE\tshop.example\t/home/web/public_html\tgit,laravel\tnginx\tweb");
+        var site = Assert.Single(SitesProbe.Parse(output));
+        Assert.Equal(("shop.example", "web"), (site.Name, site.Owner));
+        Assert.Equal(["schools.shop.example"], site.Aliases);
+    }
+
+    [Theory]
+    [InlineData("shop.example.com", "shop.example.com")]
+    [InlineData("*.example.com", "example.com")]
+    [InlineData("My Site!", "My-Site")]
+    [InlineData("***", "site")]
+    public void Site_names_become_valid_host_aliases(string name, string alias) => Assert.Equal(alias, SitesProbe.AliasFor(name));
+
     [Theory]
     [InlineData("/var/www/blog", "blog")]
     [InlineData("/home/u/public_html", "u")]
@@ -95,6 +115,21 @@ public class SitesProbeTests
         Assert.Contains("php artisan optimize:clear", laravel);
         Assert.True(CommandTemplates.For(["laravel"], false).Single(s => s.Command.Contains("migrate")).Risky);
         Assert.DoesNotContain(CommandTemplates.For([], false), s => s.Command.StartsWith("git"));
+    }
+}
+
+public class ConnectCommandTests
+{
+    [Fact]
+    public void Start_folder_is_used_only_when_set()
+    {
+        Assert.Null(CommandScript.ConnectCommand(null, false));
+        Assert.Null(CommandScript.ConnectCommand(" ~ ", false));
+        var remote = CommandScript.ConnectCommand("/home/site", false)!;
+        Assert.DoesNotContain('"', remote); // goes through wt / cmd
+        var body = Encoding.UTF8.GetString(Convert.FromBase64String(Regex.Match(remote, @"echo ([A-Za-z0-9+/=]+) \|").Groups[1].Value));
+        Assert.StartsWith("cd -- '/home/site' 2>/dev/null ||", body);
+        Assert.Contains("exec \"${SHELL:-/bin/bash}\" -l", body);
     }
 }
 

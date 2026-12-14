@@ -97,36 +97,99 @@ public sealed partial class CommandsViewModel : ObservableObject
 
     // ---------- sites ----------
 
+    /// <summary>
+    /// Scans the server's vhosts (read-only) and shows them for review: tick Add path and/or New connection.
+    /// </summary>
     [RelayCommand]
     private async Task FindSitesAsync()
     {
         if (IsFinding) return;
         IsFinding = true;
         Error = null;
+        List<SiteEntry> found;
         try
         {
             var run = await _owner.RunRemoteAsync(_host, SitesProbe.LinuxScript, SitesProbe.WindowsScript, TimeSpan.FromSeconds(45));
             if (!run.Ok) { Error = run.Error; return; }
-            var found = SitesProbe.Parse(run.Output);
-            var list = _owner.State.SitesFor(_host.Alias);
-            int added = 0;
-            foreach (var site in found)
-            {
-                var existing = list.FirstOrDefault(s => s.Folder == site.Folder);
-                if (existing is null) { list.Add(site); added++; }
-                else if (existing.Source != "manual") { existing.Kinds = site.Kinds; if (site.Source != "dir") existing.Name = site.Name; }
-            }
-            _owner.SaveState();
-            LoadSites();
-            _owner.Toast.Show(found.Count == 0
-                ? "No websites found in the usual places. Use Add folder to add one by hand."
-                : $"Found {found.Count} site{(found.Count == 1 ? "" : "s")}" + (added > 0 ? $" ({added} new)." : " (no new ones)."),
-                found.Count == 0 ? Services.ToastKind.Warning : Services.ToastKind.Success);
+            found = SitesProbe.Parse(run.Output);
         }
         finally
         {
             IsFinding = false;
         }
+
+        var list = _owner.State.SitesFor(_host.Alias);
+        // Refresh what we know about sites already in the list (types, owner, extra domains).
+        foreach (var site in found)
+            if (list.FirstOrDefault(s => s.Folder == site.Folder) is { } existing)
+            {
+                existing.Kinds = site.Kinds; existing.Owner = site.Owner; existing.Aliases = site.Aliases;
+                if (existing.Source != "manual" && site.Source != "dir") existing.Name = site.Name;
+            }
+        _owner.SaveState();
+        LoadSites();
+
+        if (found.Count == 0)
+        {
+            _owner.Toast.Warning("No websites found in the usual places. Use Add folder to add one by hand.");
+            return;
+        }
+
+        var user = _host.Block.Get("User") ?? "";
+        var model = new VhostScanModel(_host.Alias, user, found.Select(s => new VhostRow(s, list.Any(x => x.Folder == s.Folder))));
+        if (!_owner.Dialogs.ShowForm($"Vhosts on {_host.Alias}", new VhostScanView { DataContext = model }, "Apply")) return;
+
+        int added = 0;
+        foreach (var row in model.Rows.Where(r => r.AddPath && !r.AlreadyAdded)) { list.Add(row.Site); added++; }
+        _owner.SaveState();
+        LoadSites();
+
+        var newHosts = model.Rows.Where(r => r.NewConnection).Select(r => r.Site).ToList();
+        IReadOnlyList<string> created = newHosts.Count == 0 ? Array.Empty<string>() : _owner.CreateConnectionsFromSites(_host, newHosts, model.LoginAsOwner);
+
+        var parts = new List<string>();
+        if (added > 0) parts.Add($"added {added} path{(added == 1 ? "" : "s")}");
+        if (created.Count > 0) parts.Add($"created {created.Count} connection{(created.Count == 1 ? "" : "s")} ({string.Join(", ", created.Take(3))}{(created.Count > 3 ? ", …" : "")}) — press Save to write them to the ssh config");
+        if (parts.Count > 0) _owner.Toast.Show(char.ToUpper(parts[0][0]) + string.Join("; ", parts)[1..] + ".", Services.ToastKind.Success, seconds: 12);
+    }
+
+    // ---------- per-site actions (right-click) ----------
+
+    [RelayCommand]
+    private void CopyAsConnection(SiteItem? item)
+    {
+        if (item is null || item.IsHome) return;
+        var site = item.Entry;
+        var user = _host.Block.Get("User") ?? "";
+        bool ownerOption = site.Owner.Length > 0 && site.Owner != "root" && !site.Owner.Equals(user, StringComparison.Ordinal);
+        var alias = SitesProbe.AliasFor(site.Name);
+        var message = $"Create a new connection \"{alias}\" that logs in like {_host.Alias}" + (user.Length > 0 ? $" (as {user})" : "") +
+                      $" and opens in\n{site.Folder}." +
+                      (ownerOption ? $"\n\nOr log in as the folder's owner, {site.Owner}. That user needs its own key or password (use Set up key login on the new host)." : "") +
+                      "\n\nNothing is saved until you press Save.";
+        bool asOwner;
+        if (ownerOption)
+        {
+            var choice = _owner.Dialogs.Ask("Copy as new connection", message, $"Create (as {(user.Length > 0 ? user : "same user")})", $"Create as {site.Owner}");
+            if (choice == DialogChoice.Primary) asOwner = false;
+            else if (choice == DialogChoice.Secondary) asOwner = true;
+            else return;
+        }
+        else
+        {
+            if (!_owner.Dialogs.Confirm("Copy as new connection", message, "Create")) return;
+            asOwner = false;
+        }
+        var created = _owner.CreateConnectionsFromSites(_host, [site], asOwner);
+        if (created.Count > 0) _owner.Toast.Success($"Created {created[0]}. Press Save to write it to the ssh config.");
+    }
+
+    [RelayCommand]
+    private void UseSiteAsStartFolder(SiteItem? item)
+    {
+        if (item is null) return;
+        SelectedSite = item;
+        UseAsStartFolder();
     }
 
     [RelayCommand]
@@ -435,4 +498,50 @@ public sealed partial class SaveCommandModel : ObservableObject
     [ObservableProperty] private bool _askFirst;
     [ObservableProperty] private bool _inTerminal;
     public string FolderText { get; init; } = "";
+}
+
+public sealed partial class VhostRow : ObservableObject
+{
+    public VhostRow(SiteEntry site, bool alreadyAdded)
+    {
+        Site = site;
+        AlreadyAdded = alreadyAdded;
+        _addPath = !alreadyAdded;
+    }
+
+    public SiteEntry Site { get; }
+    public bool AlreadyAdded { get; }
+    public bool CanAddPath => !AlreadyAdded;
+    public string Status => AlreadyAdded ? "in list" : "";
+    public string OwnerText => Site.Owner.Length == 0 ? "" : "owner " + Site.Owner;
+
+    [ObservableProperty] private bool _addPath;
+    [ObservableProperty] private bool _newConnection;
+}
+
+public sealed partial class VhostScanModel : ObservableObject
+{
+    public VhostScanModel(string alias, string user, IEnumerable<VhostRow> rows)
+    {
+        Alias = alias;
+        User = user;
+        foreach (var r in rows) Rows.Add(r);
+        var owners = Rows.Select(r => r.Site.Owner).Where(o => o.Length > 0 && o != "root" && o != user).Distinct().ToList();
+        OwnerHint = owners.Count == 0 ? null : string.Join(", ", owners);
+    }
+
+    public string Alias { get; }
+    public string User { get; }
+    public ObservableCollection<VhostRow> Rows { get; } = new();
+    public string? OwnerHint { get; }
+    public bool HasOwnerOption => OwnerHint is not null;
+
+    public string Intro => $"Found {Rows.Count} site{(Rows.Count == 1 ? "" : "s")} on {Alias}. " +
+                           "Add path puts it in the Commands tab's site list. New connection adds a host to your list that logs in like " +
+                           $"{Alias} and opens in that folder (saved only when you press Save).";
+
+    [ObservableProperty] private bool _loginAsOwner;
+
+    [RelayCommand] private void SelectAllPaths() { foreach (var r in Rows.Where(r => r.CanAddPath)) r.AddPath = true; }
+    [RelayCommand] private void SelectNoPaths() { foreach (var r in Rows) r.AddPath = false; }
 }

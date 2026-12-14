@@ -9,8 +9,14 @@ public sealed class SiteEntry
     public string Name { get; set; } = "";
     public string Folder { get; set; } = "";
     public List<string> Kinds { get; set; } = new();
-    /// <summary>Where it was found: nginx, apache, iis, dir, or manual.</summary>
+    /// <summary>Where it was found: cpanel, nginx, apache, iis, dir, or manual.</summary>
     public string Source { get; set; } = "manual";
+    /// <summary>Owner of the folder on the server (for "log in as the site's owner").</summary>
+    public string Owner { get; set; } = "";
+    /// <summary>Other domains served from the same folder (parked / alias domains).</summary>
+    public List<string> Aliases { get; set; } = new();
+
+    public string AliasesText => Aliases.Count == 0 ? "" : "also " + string.Join(", ", Aliases);
 
     public string KindsText => Kinds.Count == 0 ? Source : string.Join(" · ", Kinds);
 }
@@ -153,7 +159,8 @@ emit() {
   [ -f "$d/artisan" ] && k="$k,laravel"
   [ -f "$d/composer.json" ] && k="$k,composer"
   [ -f "$d/package.json" ] && k="$k,node"
-  printf 'SITE\t%s\t%s\t%s\t%s\n' "$1" "$d" "${k#,}" "$3"
+  o="$(stat -c %U "$d" 2>/dev/null)"
+  printf 'SITE\t%s\t%s\t%s\t%s\t%s\n' "$1" "$d" "${k#,}" "$3" "$o"
 }
 T="$(printf '\t')"
 # cPanel: every domain with its document root (main, addon, sub; parked domains share a folder and lose the tie)
@@ -194,14 +201,27 @@ foreach ($d in @("$env:SystemDrive\inetpub\wwwroot")) { if (Test-Path $d) { "SIT
             var folder = parts[2];
             var kinds = parts[3].Split(',', StringSplitOptions.RemoveEmptyEntries).ToList();
             var name = parts[1].Length > 0 ? parts[1] : NameFromFolder(folder);
+            var owner = parts.Length > 5 ? parts[5].Trim() : "";
             if (byFolder.TryGetValue(folder, out var existing))
             {
                 if (existing.Source == "dir" && parts[4] != "dir") { existing.Name = name; existing.Source = parts[4]; }
+                // Extra domains only from exact sources (cPanel's domain list, IIS); nginx/Apache name/root pairing is a best guess.
+                else if (parts[1].Length > 0 && parts[4] is "cpanel" or "iis" && !name.Equals(existing.Name, StringComparison.OrdinalIgnoreCase)
+                         && !existing.Aliases.Contains(name, StringComparer.OrdinalIgnoreCase))
+                    existing.Aliases.Add(name);
                 continue;
             }
-            byFolder[folder] = new SiteEntry { Name = name, Folder = folder, Kinds = kinds, Source = parts[4] };
+            byFolder[folder] = new SiteEntry { Name = name, Folder = folder, Kinds = kinds, Source = parts[4], Owner = owner };
         }
         return byFolder.Values.OrderBy(s => s.Name, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    /// <summary>A valid ssh Host alias from a site name: "shop.example.com" stays, spaces and wildcards become "-".</summary>
+    public static string AliasFor(string siteName)
+    {
+        var s = new string(siteName.Trim().Select(ch => char.IsLetterOrDigit(ch) || ch is '.' or '-' or '_' ? ch : '-').ToArray()).Trim('-', '.');
+        while (s.Contains("--")) s = s.Replace("--", "-");
+        return s.Length == 0 ? "site" : s;
     }
 
     /// <summary>/home/u/domains/shop.example/public_html → shop.example; /var/www/blog → blog.</summary>

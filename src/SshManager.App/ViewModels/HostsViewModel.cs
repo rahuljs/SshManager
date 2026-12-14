@@ -482,6 +482,33 @@ public sealed partial class HostsViewModel : ObservableObject
             ToastKind.Info, "Test", () => TestCommand.Execute(target), seconds: 30);
     }
 
+    /// <summary>
+    /// New hosts that log in like <paramref name="source"/> (same address, port, key, jump host) and open in a site's folder.
+    /// Optionally log in as the folder's owner. Not saved: the user reviews and saves as usual.
+    /// </summary>
+    internal IReadOnlyList<string> CreateConnectionsFromSites(HostItemViewModel source, IEnumerable<SiteEntry> sites, bool loginAsOwner)
+    {
+        var created = new List<string>();
+        ConfigBlock? last = null;
+        var doc = SourceDoc(source.Block);
+        foreach (var site in sites)
+        {
+            var alias = UniqueAlias(SitesProbe.AliasFor(site.Name));
+            var copy = doc.Duplicate(source.Block, alias);
+            if (loginAsOwner && site.Owner.Length > 0 && site.Owner != "root") copy.Set("User", site.Owner, doc.NewLine);
+            State.StartFolders[alias] = site.Folder;
+            State.SitesFor(alias).Add(new SiteEntry { Name = site.Name, Folder = site.Folder, Kinds = site.Kinds.ToList(), Source = site.Source, Owner = site.Owner, Aliases = site.Aliases.ToList() });
+            State.SetDeviceType(alias, source.DeviceType);
+            created.Add(alias);
+            last = copy;
+        }
+        if (last is null) return created;
+        Session.Commit();
+        _saveState();
+        Rebuild(last);
+        return created;
+    }
+
     internal DialogService Dialogs => _dialogs;
     internal ToastService Toast => _toast;
 
