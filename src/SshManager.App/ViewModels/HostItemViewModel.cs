@@ -68,6 +68,8 @@ public sealed partial class HostItemViewModel : ObservableObject
     private SoftwareViewModel? _software;
     public PortsViewModel Ports => _ports ??= new PortsViewModel(this, _owner);
     public LogsViewModel Logs => _logs ??= new LogsViewModel(this, _owner);
+    private CommandsViewModel? _commands;
+    public CommandsViewModel Commands => _commands ??= new CommandsViewModel(this, _owner);
     public SoftwareViewModel Software => _software ??= new SoftwareViewModel(this, _owner);
     private ServicesViewModel? _services;
     private UpdatesViewModel? _updates;

@@ -108,6 +108,60 @@ public sealed class OpenSshCli
         return new CliResult(process.ExitCode, await stdout, await stderr, TimedOut: false);
     }
 
+    /// <summary>
+    /// Runs one command on a host and streams its output line by line (stdout and stderr together).
+    /// Non-interactive: key/agent login or the saved password, stdin closed. Cancel = kill ssh.
+    /// Returns ssh's exit code (the remote command's, or 255 when ssh itself failed), or -1 when stopped / timed out.
+    /// </summary>
+    public async Task<int> StreamRemoteAsync(string alias, string? configPath, string remoteCommand, Action<string> onLine,
+        TimeSpan timeout, CancellationToken ct = default)
+    {
+        var (args, env) = LoginFor(alias);
+        args.Add("-T");
+        if (configPath is not null) { args.Add("-F"); args.Add(configPath); }
+        args.Add(alias);
+        args.Add(remoteCommand);
+
+        var psi = new ProcessStartInfo(SshPath)
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            StandardOutputEncoding = System.Text.Encoding.UTF8,
+            StandardErrorEncoding = System.Text.Encoding.UTF8,
+        };
+        foreach (var a in args) psi.ArgumentList.Add(a);
+        if (env is not null) foreach (var (k, v) in env) psi.Environment[k] = v;
+
+        using var process = new Process { StartInfo = psi };
+        process.OutputDataReceived += (_, e) => { if (e.Data is not null) onLine(e.Data); };
+        process.ErrorDataReceived += (_, e) => { if (e.Data is not null) onLine(e.Data); };
+        if (!process.Start()) throw new InvalidOperationException("Could not start ssh.");
+        process.StandardInput.Close();
+        process.BeginOutputReadLine();
+        process.BeginErrorReadLine();
+
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        cts.CancelAfter(timeout);
+        try
+        {
+            await process.WaitForExitAsync(cts.Token);
+            process.WaitForExit(); // flush the async readers
+            return process.ExitCode;
+        }
+        catch (OperationCanceledException)
+        {
+            try { process.Kill(entireProcessTree: true); } catch { /* already gone */ }
+            return -1;
+        }
+    }
+
+    /// <summary>Opens a terminal that runs a command in a folder (interactive: sudo passwords, prompts, editors).</summary>
+    public void RunCommandInTerminal(string title, string alias, string? configPath, string folder, string command, bool windows)
+        => RunRemoteInTerminal(title, alias, configPath, Remote.CommandScript.RemoteCommand(folder, command, windows, inApp: false),
+            $"SSH Manager: {alias}" + (folder.Length > 0 ? $" in {folder}" : "") + "\n> " + command.Replace("\r\n", "\n").Split('\n')[0] + (command.Contains('\n') ? " ..." : ""));
     /// <summary>Asks ssh to parse a config file. Non-zero exit means the file has errors.</summary>
     public Task<CliResult> ValidateConfigAsync(string configPath, CancellationToken ct = default)
         => RunAsync(SshPath, ["-G", "-F", configPath, "sshmanager-validate"], TimeSpan.FromSeconds(10), ct);
@@ -194,7 +248,7 @@ public sealed class OpenSshCli
         sb.Append(TerminalEnvironmentLines(alias));
         sb.AppendLine($"{Q(SshPath)} -t {TerminalOptions(alias)}{flag}{Q(alias)} {Q(Cmd(remoteCommand))}");
         sb.AppendLine("echo.");
-        sb.AppendLine("echo Finished (exit code %ERRORLEVEL%). Go back to SSH Manager and press Refresh.");
+        sb.AppendLine("echo Finished (exit code %ERRORLEVEL%).");
         sb.AppendLine("pause");
         sb.AppendLine("del \"%~f0\" >nul 2>&1 & exit");
 

@@ -532,6 +532,9 @@
                     <TabItem Header="Ports">
                         <local:PortsView DataContext="{Binding SelectedHost.Ports}" />
                     </TabItem>
+                    <TabItem Header="Commands">
+                        <local:CommandsView DataContext="{Binding SelectedHost.Commands}" />
+                    </TabItem>
                     <TabItem Header="Logs">
                         <local:LogsView DataContext="{Binding SelectedHost.Logs}" />
                     </TabItem>

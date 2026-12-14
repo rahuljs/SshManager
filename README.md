@@ -37,6 +37,13 @@ Requires Windows 10 1809 or later (x64) and the built-in OpenSSH client.
 - Undo/redo for every edit, Undo on delete, per-host "discard changes".
 - **Import from PuTTY**: saved sessions (read-only from the registry) become hosts in a `PuTTY` group.
 
+**Commands and sites**
+- **Find sites** reads cPanel's domain list, nginx / Apache / IIS configs and the usual web folders (read-only), and
+  tags each site (git, Laravel, WordPress, Composer, Node) with matching one-click suggestions.
+- Run any command in a site's folder with live output, a Stop button and the exit code; or **Run in terminal** for
+  sudo passwords and prompts. Commands travel base64-encoded, so quotes, `$` and `%` arrive exactly as typed.
+- Save commands per site (with *ask before running*). Deletes, reboots, force-pushes and similar are always confirmed.
+
 **Password servers**
 - **Set up key login** (recommended): one click creates or picks a key and opens a terminal where you type the
   server password once; the key is added to `authorized_keys` and the password is never needed again.

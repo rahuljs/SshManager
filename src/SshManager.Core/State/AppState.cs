@@ -40,6 +40,15 @@ public sealed class AppState
     /// <summary>alias → "Linux" / "Windows". Missing means Any (detect automatically).</summary>
     public Dictionary<string, string> DeviceTypes { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>alias → websites/folders on that server (found or added by hand).</summary>
+    public Dictionary<string, List<SiteEntry>> Sites { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>alias → saved commands.</summary>
+    public Dictionary<string, List<SavedCommand>> Commands { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    public List<SiteEntry> SitesFor(string alias) => Sites.TryGetValue(alias, out var l) ? l : Sites[alias] = new();
+    public List<SavedCommand> CommandsFor(string alias) => Commands.TryGetValue(alias, out var l) ? l : Commands[alias] = new();
+
     public DeviceType GetDeviceType(string alias)
         => DeviceTypes.TryGetValue(alias, out var t) && Enum.TryParse<DeviceType>(t, true, out var type) ? type : DeviceType.Any;
 
@@ -74,6 +83,8 @@ public sealed class AppState
             if (Recent[i].Alias.Equals(oldAlias, StringComparison.OrdinalIgnoreCase)) Recent[i] = Recent[i] with { Alias = newAlias };
         if (LastTests.Remove(oldAlias, out var test)) LastTests[newAlias] = test;
         if (DeviceTypes.Remove(oldAlias, out var type)) DeviceTypes[newAlias] = type;
+        if (Sites.Remove(oldAlias, out var sites)) Sites[newAlias] = sites;
+        if (Commands.Remove(oldAlias, out var commands)) Commands[newAlias] = commands;
     }
 }
 
@@ -93,6 +104,8 @@ public sealed class AppStateStore(string? path = null)
             // Dictionary comparer is not serialized; restore case-insensitive lookups.
             state.LastTests = new Dictionary<string, TestRecord>(state.LastTests, StringComparer.OrdinalIgnoreCase);
             state.DeviceTypes = new Dictionary<string, string>(state.DeviceTypes ?? new(), StringComparer.OrdinalIgnoreCase);
+            state.Sites = new Dictionary<string, List<SiteEntry>>(state.Sites ?? new(), StringComparer.OrdinalIgnoreCase);
+            state.Commands = new Dictionary<string, List<SavedCommand>>(state.Commands ?? new(), StringComparer.OrdinalIgnoreCase);
             return state;
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
