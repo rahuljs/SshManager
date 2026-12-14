@@ -129,10 +129,13 @@ public sealed partial class HostItemViewModel : ObservableObject
         }
     }
 
-    public string GroupKey => IsFavorite ? "★ Favourites"
-        : Block.Group ?? (Block.IsWildcard ? "Defaults & patterns" : "Ungrouped");
+    /// <summary>The host's own group: starring it keeps it there (favourites sort to the top of their group instead).</summary>
+    public string GroupKey => Block.Group ?? (Block.IsWildcard ? "Defaults & patterns" : "Ungrouped");
 
-    public int GroupOrder => IsFavorite ? 0 : Block.Group is not null ? 1 : Block.IsWildcard ? 3 : 2;
+    public int GroupOrder => Block.Group is not null ? 1 : Block.IsWildcard ? 3 : 2;
+
+    /// <summary>0 for favourites so they lead their group.</summary>
+    public int FavoriteOrder => IsFavorite ? 0 : 1;
 
     public bool Matches(string search)
     {
@@ -172,6 +175,7 @@ public sealed partial class HostItemViewModel : ObservableObject
         OnPropertyChanged(nameof(Initial));
         OnPropertyChanged(nameof(Subtitle));
         OnPropertyChanged(nameof(IsFavorite));
+        OnPropertyChanged(nameof(FavoriteOrder));
         OnPropertyChanged(nameof(IsModified));
         OnPropertyChanged(nameof(CanConnect));
         OnPropertyChanged(nameof(GroupKey));

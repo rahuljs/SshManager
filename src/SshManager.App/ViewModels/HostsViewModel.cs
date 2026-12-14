@@ -36,12 +36,13 @@ public sealed partial class HostsViewModel : ObservableObject
         HostsView.GroupDescriptions.Add(new PropertyGroupDescription(nameof(HostItemViewModel.GroupKey)));
         HostsView.SortDescriptions.Add(new SortDescription(nameof(HostItemViewModel.GroupOrder), ListSortDirection.Ascending));
         HostsView.SortDescriptions.Add(new SortDescription(nameof(HostItemViewModel.GroupKey), ListSortDirection.Ascending));
+        HostsView.SortDescriptions.Add(new SortDescription(nameof(HostItemViewModel.FavoriteOrder), ListSortDirection.Ascending));
         HostsView.SortDescriptions.Add(new SortDescription(nameof(HostItemViewModel.Order), ListSortDirection.Ascending));
         if (HostsView is ICollectionViewLiveShaping live)
         {
             live.IsLiveGrouping = true;
             live.IsLiveSorting = true;
-            foreach (var p in new[] { nameof(HostItemViewModel.GroupKey), nameof(HostItemViewModel.GroupOrder) })
+            foreach (var p in new[] { nameof(HostItemViewModel.GroupKey), nameof(HostItemViewModel.GroupOrder), nameof(HostItemViewModel.FavoriteOrder) })
             {
                 live.LiveGroupingProperties.Add(p);
                 live.LiveSortingProperties.Add(p);
