@@ -47,22 +47,23 @@ public static class RemoteShell
                 return new RemoteRun(AfterMarker(result.StdOut), family!.Equals("Linux", StringComparison.OrdinalIgnoreCase) ? DeviceType.Linux : DeviceType.Any, null);
             // 255 = ssh itself failed (auth, network): trying the Windows command won't help.
             if (type == DeviceType.Linux || result.ExitCode == 255 || result.TimedOut)
-                return new RemoteRun("", DeviceType.Any, Explain(result, "Linux"));
+                return new RemoteRun("", DeviceType.Any, Explain(result, "Linux", cli.UsesSavedPassword(alias)));
         }
 
         var win = await Ssh(cli, alias, configPath, WindowsCommand(), WrapWindows(windowsScript), limit, ct);
         return FamilyOf(win.StdOut) is not null
             ? new RemoteRun(AfterMarker(win.StdOut), DeviceType.Windows, null)
-            : new RemoteRun("", DeviceType.Any, Explain(win, "Windows"));
+            : new RemoteRun("", DeviceType.Any, Explain(win, "Windows", cli.UsesSavedPassword(alias)));
     }
 
     private static Task<CliResult> Ssh(OpenSshCli cli, string alias, string? configPath, IEnumerable<string> command, string input, TimeSpan timeout, CancellationToken ct)
     {
-        var args = new List<string> { "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", "-T" };
+        var (args, env) = cli.LoginFor(alias);
+        args.Add("-T");
         if (configPath is not null) { args.Add("-F"); args.Add(configPath); }
         args.Add(alias);
         args.AddRange(command);
-        return cli.RunAsync(cli.SshPath, args, timeout, ct, input);
+        return cli.RunAsync(cli.SshPath, args, timeout, ct, input, env);
     }
 
     private static string? FamilyOf(string output)
@@ -87,15 +88,27 @@ public static class RemoteShell
     /// <summary>PowerShell single-quoted string literal.</summary>
     public static string PsQuote(string s) => "'" + s.Replace("'", "''") + "'";
 
-    public static string Explain(CliResult result, string tried)
+    public static string Explain(CliResult result, string tried, bool savedPassword = false)
     {
         if (result.TimedOut) return "Timed out waiting for the server.";
-        var message = result.StdErr.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.Length > 0 && !l.StartsWith("#<"))
+        var message = result.StdErr.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.Length > 0 && !l.StartsWith("#<") && !l.StartsWith("Warning: Permanently added"))
                       ?? result.StdOut.Trim();
-        if (message.Contains("Permission denied", StringComparison.OrdinalIgnoreCase))
-            return "Login needs a password or passphrase. These checks use key/agent login only (same as Test) — load the key into ssh-agent or set up a key.";
-        return string.IsNullOrEmpty(message)
+        return LoginProblem(result.StdErr, savedPassword) ?? (string.IsNullOrEmpty(message)
             ? $"The server didn't answer the {tried} commands. Check the device type on the Settings tab."
-            : message;
+            : message);
+    }
+
+    /// <summary>Plain-language explanation for ssh login failures, or null if the message is something else.</summary>
+    public static string? LoginProblem(string message, bool savedPassword)
+    {
+        if (message.Contains("Host key verification failed", StringComparison.OrdinalIgnoreCase))
+            return "This PC doesn't know the server's identity yet. Press Connect once and confirm its fingerprint, then try again.";
+        if (message.Contains("REMOTE HOST IDENTIFICATION HAS CHANGED", StringComparison.OrdinalIgnoreCase))
+            return "The server's identity (host key) has changed since you last connected. This can mean the server was reinstalled — or that someone is intercepting the connection. Check with the server's owner before connecting.";
+        if (message.Contains("Permission denied", StringComparison.OrdinalIgnoreCase))
+            return savedPassword
+                ? "The server rejected the saved password. Update it on the host's Settings tab (Password ▸ Change)."
+                : "This server wants a password. On the host's Settings tab choose Set up key login (one password, then no more), or Save password.";
+        return null;
     }
 }

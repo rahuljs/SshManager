@@ -44,7 +44,7 @@ public sealed partial class TunnelRunner(TunnelSpec spec, bool fromConfig) : Obs
 
         try
         {
-            var process = cli.StartHidden(Spec.BuildArgs(configPath));
+            var process = cli.StartHidden(Spec.BuildArgs(configPath), Spec.Alias);
             process.EnableRaisingEvents = true;
             process.ErrorDataReceived += (_, e) => { if (!string.IsNullOrWhiteSpace(e.Data)) _lastError = e.Data.Trim(); };
             process.OutputDataReceived += (_, _) => { };

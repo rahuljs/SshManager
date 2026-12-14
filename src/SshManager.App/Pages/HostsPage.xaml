@@ -241,6 +241,33 @@
                                                   SelectedItem="{Binding DataContext.SelectedHost.DeviceType, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                   ToolTip="Any = detected automatically the first time you fetch system details. Stored by SSH Manager, not in the ssh config." />
 
+                                        <!-- Login method: key or saved password -->
+                                        <TextBlock Text="Login" Style="{StaticResource FieldLabel}" />
+                                        <Border Padding="10,8" CornerRadius="6" Background="{DynamicResource ControlFillColorSecondaryBrush}"
+                                                DataContext="{Binding DataContext.SelectedHost, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                                            <StackPanel>
+                                                <StackPanel Orientation="Horizontal">
+                                                    <ui:SymbolIcon x:Name="LoginIcon" Symbol="Key24" FontSize="16" Margin="0,0,6,0" />
+                                                    <TextBlock Text="{Binding LoginText}" TextWrapping="Wrap" MaxWidth="420" VerticalAlignment="Center" />
+                                                </StackPanel>
+                                                <WrapPanel Margin="0,8,0,0">
+                                                    <ui:Button Icon="{ui:SymbolIcon KeyMultiple20}" Content="Set up key login" Margin="0,0,6,0" Padding="10,4"
+                                                               Command="{Binding DataContext.SetUpKeyLoginCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                               ToolTip="Recommended: type the server password once; a key is installed so it is never needed again" />
+                                                    <ui:Button Icon="{ui:SymbolIcon Password24}" Content="Save password" Margin="0,0,6,0" Padding="10,4"
+                                                               Command="{Binding DataContext.SavePasswordCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                               Visibility="{Binding HasSavedPassword, Converter={StaticResource VisibleWhen}, ConverterParameter=invert}"
+                                                               ToolTip="Store the password in Windows Credential Manager so the app can log in for you" />
+                                                    <ui:Button Icon="{ui:SymbolIcon Password24}" Content="Change password" Margin="0,0,6,0" Padding="10,4"
+                                                               Command="{Binding DataContext.SavePasswordCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                               Visibility="{Binding HasSavedPassword, Converter={StaticResource VisibleWhen}}" />
+                                                    <ui:Button Icon="{ui:SymbolIcon Delete24}" Content="Forget password" Padding="10,4"
+                                                               Command="{Binding DataContext.ForgetPasswordCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                               Visibility="{Binding HasSavedPassword, Converter={StaticResource VisibleWhen}}" />
+                                                </WrapPanel>
+                                            </StackPanel>
+                                        </Border>
+
                                         <TextBlock Text="Key (IdentityFile)" Style="{StaticResource FieldLabel}" />
                                         <ComboBox IsEditable="True" Text="{Binding IdentityFile}"
                                                   ItemsSource="{Binding DataContext.KeyFiles, RelativeSource={RelativeSource AncestorType=UserControl}}" />

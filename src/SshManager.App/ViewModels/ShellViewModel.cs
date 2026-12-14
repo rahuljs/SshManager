@@ -25,7 +25,12 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     public ShellViewModel(StartupOptions options, Action<string> applyTheme)
     {
         State = _store.Load();
-        Session = new ConfigSession(options.ConfigPath, options.SshDirectory, new OpenSshCli());
+        Session = new ConfigSession(options.ConfigPath, options.SshDirectory, new OpenSshCli
+        {
+            // Saved passwords (opt-in per host) are answered by this same exe acting as ssh's SSH_ASKPASS helper.
+            AskPassProgram = Environment.ProcessPath,
+            HasSavedPassword = alias => CredentialStore.Exists(alias),
+        });
         Hosts = new HostsViewModel(Session, State, SaveState, Toast, Dialogs);
         Settings = new SettingsViewModel(State, SaveState, Session, _store.Path, applyTheme, () => CheckForUpdatesAsync(manual: true));
         Keys = new KeysViewModel(Session, Toast, Dialogs, Hosts);

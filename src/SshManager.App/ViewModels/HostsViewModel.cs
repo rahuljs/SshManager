@@ -12,6 +12,7 @@ using SshManager.Core.Import;
 using SshManager.Core.Keys;
 using SshManager.Core.Remote;
 using SshManager.Core.State;
+using SshManager.Core.Tools;
 
 namespace SshManager.App.ViewModels;
 
@@ -103,7 +104,7 @@ public sealed partial class HostsViewModel : ObservableObject
             (alias, except) => Session.AliasTaken(alias, except),
             alias => Session.AliasTaken(alias, null),
             () => Session.Commit(),
-            (oldAlias, newAlias) => { State.RenameAlias(oldAlias, newAlias); _saveState(); }));
+            (oldAlias, newAlias) => { State.RenameAlias(oldAlias, newAlias); _saveState(); try { CredentialStore.Rename(oldAlias, newAlias); } catch (Exception) { /* keep the old entry */ } }));
 
     private SshConfigDocument SourceDoc(ConfigBlock block) => Session.SourceOf(block).Document;
 
@@ -185,6 +186,9 @@ public sealed partial class HostsViewModel : ObservableObject
         ResolveEffectiveCommand.NotifyCanExecuteChanged();
         ApplyRawCommand.NotifyCanExecuteChanged();
         DiscardHostChangesCommand.NotifyCanExecuteChanged();
+        SavePasswordCommand.NotifyCanExecuteChanged();
+        ForgetPasswordCommand.NotifyCanExecuteChanged();
+        SetUpKeyLoginCommand.NotifyCanExecuteChanged();
     }
 
     // ---------- CRUD ----------
@@ -314,11 +318,12 @@ public sealed partial class HostsViewModel : ObservableObject
         {
             preview = await Session.WritePreviewAsync();
             var result = await Session.Cli.TestConnectionAsync(alias, preview);
-            var message = FirstLine(result.Message);
+            bool usedPassword = Session.Cli.UsesSavedPassword(alias);
+            var message = RemoteShell.LoginProblem(result.StdErr, usedPassword) ?? FirstLine(result.Message);
             State.LastTests[alias] = new TestRecord(result.Success, DateTime.Now, result.Success ? "" : message);
             _saveState();
 
-            if (result.Success) _toast.Success($"{alias}: connected and logged in with your key.");
+            if (result.Success) _toast.Success(usedPassword ? $"{alias}: connected and logged in with the saved password." : $"{alias}: connected and logged in with your key.");
             else _toast.Error($"{alias}: {message}");
         }
         catch (Exception ex)
@@ -356,6 +361,89 @@ public sealed partial class HostsViewModel : ObservableObject
         {
             DeleteQuietly(preview);
         }
+    }
+
+    // ---------- password hosts: saved password (opt-in) or one-click key login ----------
+
+    [RelayCommand(CanExecute = nameof(CanUseSsh))]
+    private void SavePassword(HostItemViewModel? item)
+    {
+        var target = Target(item)!;
+        bool replacing = target.HasSavedPassword;
+        var view = new PasswordView(target.Alias, target.Block.Get("User"), target.Block.Get("HostName"), replacing);
+        try
+        {
+            if (!_dialogs.ShowForm(replacing ? "Change saved password" : "Save password", view, "Save",
+                    () => view.Password.Length == 0 ? "Enter the password." : null)) return;
+            CredentialStore.Save(target.Alias, view.Password);
+        }
+        catch (Exception ex)
+        {
+            _toast.Error("Could not save the password: " + ex.Message);
+            return;
+        }
+        finally
+        {
+            view.Clear();
+        }
+        target.RefreshLogin();
+        _toast.Show($"{target.Alias}: password saved. Press Test to check it.", ToastKind.Success, "Test",
+            () => TestCommand.Execute(target), seconds: 12);
+    }
+
+    [RelayCommand(CanExecute = nameof(CanUseSsh))]
+    private void ForgetPassword(HostItemViewModel? item)
+    {
+        var target = Target(item)!;
+        if (!target.HasSavedPassword) return;
+        if (!_dialogs.Confirm("Forget password", $"Remove the saved password for {target.Alias} from Windows Credential Manager?\n\n" +
+                "Connect will ask for it in the terminal again, and the checks will need key login.", "Forget", danger: true)) return;
+        CredentialStore.Delete(target.Alias);
+        target.RefreshLogin();
+        _toast.Success($"{target.Alias}: saved password removed.");
+    }
+
+    /// <summary>
+    /// ssh-copy-id in one click: picks (or creates) a key, then opens a terminal where the server password is typed
+    /// once (or the saved one is used) to add the public key to ~/.ssh/authorized_keys. No config change is needed.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanUseSsh))]
+    private async Task SetUpKeyLoginAsync(HostItemViewModel? item)
+    {
+        var target = Target(item)!;
+        if (!Session.HasSavedVersion(target.Block) || Session.IsBlockModified(target.Block))
+        {
+            _dialogs.Info("Save first", $"Save your changes (Ctrl+S) so the terminal can find {target.Alias}, then press Set up key login again.");
+            return;
+        }
+
+        var choice = KeyLoginSetup.Choose(target.Block.Get("IdentityFile"), Session.SshDirectory, File.Exists);
+        if (choice.Problem is not null) { _dialogs.Info("Can't set up key login", choice.Problem); return; }
+
+        var keyText = choice.Name is null ? choice.PrivatePath : "~/.ssh/" + choice.Name;
+        var steps = (choice.Generate ? $"1. Create a new key {keyText} (ed25519, no passphrase) on this PC.\n" : $"1. Use your key {keyText}.\n") +
+                    "2. Open a terminal that connects to the server. " +
+                    (target.HasSavedPassword ? "Your saved password is used.\n" : "Type the server password there — once.\n") +
+                    "3. Add the public key to ~/.ssh/authorized_keys on the server (only if it isn't there yet).\n\n" +
+                    "After that, Test and every tab log in with the key; no password needed.";
+        if (!_dialogs.Confirm($"Set up key login for {target.Alias}", steps, "Continue")) return;
+
+        var keys = new KeyService(Session.Cli, Session.SshDirectory);
+        if (choice.Generate)
+        {
+            var created = await keys.GenerateAsync(choice.Name!, "ed25519", $"{Environment.UserName}@{Environment.MachineName}".ToLowerInvariant());
+            if (!created.Success) { _dialogs.Info("Key not created", created.Message); return; }
+        }
+        var info = await keys.InspectAsync(choice.PrivatePath);
+        if (choice.RebuildPublic && !await keys.RebuildPublicAsync(info))
+        {
+            _toast.Warning("The key has a passphrase: enter it in the terminal to rebuild its .pub file, then press Set up key login again.");
+            return;
+        }
+
+        keys.InstallOnServer(info, target.Alias, Session.SshFlagPath);
+        _toast.Show($"When the terminal says \"Key installed\", press Test — {target.Alias} should log in with {keyText}.",
+            ToastKind.Info, "Test", () => TestCommand.Execute(target), seconds: 30);
     }
 
     internal DialogService Dialogs => _dialogs;

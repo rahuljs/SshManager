@@ -74,6 +74,21 @@ public sealed partial class HostItemViewModel : ObservableObject
     public ServicesViewModel Services => _services ??= new ServicesViewModel(this, _owner);
     public UpdatesViewModel Updates => _updates ??= new UpdatesViewModel(this, _owner);
 
+    // ---------- login method ----------
+
+    /// <summary>A password for this host is saved in Windows Credential Manager (opt-in).</summary>
+    public bool HasSavedPassword => CanConnect && SshManager.Core.Tools.CredentialStore.Exists(Alias);
+
+    public string LoginText => HasSavedPassword
+        ? "Saved password (Windows Credential Manager). Key login is still tried first."
+        : "Key or ssh-agent. If this server asks for a password, set up key login or save the password.";
+
+    public void RefreshLogin()
+    {
+        OnPropertyChanged(nameof(HasSavedPassword));
+        OnPropertyChanged(nameof(LoginText));
+    }
+
     public bool IsFavorite => !Block.IsWildcard && _owner.State.IsFavorite(Alias);
     public bool IsModified => _owner.Session.IsBlockModified(Block);
     public bool CanConnect => !Block.IsWildcard;

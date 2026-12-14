@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows;
 using SshManager.App.ViewModels;
 using SshManager.Core.Config;
+using SshManager.Core.Tools;
 
 namespace SshManager.App;
 
@@ -15,6 +16,13 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+
+        // ssh started us as its SSH_ASKPASS helper: answer one prompt on stdout and exit. No window, no mutex.
+        if (Environment.GetEnvironmentVariable(AskPass.AliasVariable) is { Length: > 0 } askAlias)
+        {
+            Shutdown(AnswerAskPass(askAlias, string.Join(" ", e.Args)));
+            return;
+        }
 
         // One copy per user session: a second launch brings the first window forward and exits.
         // Test runs with --config are allowed side by side.
@@ -58,6 +66,19 @@ public partial class App : Application
         MainWindow = window;
         // "--tray" (used by Start with Windows) starts hidden in the notification area.
         if (!e.Args.Contains("--tray")) window.Show();
+    }
+
+    private static int AnswerAskPass(string alias, string prompt)
+    {
+        bool interactive = Environment.GetEnvironmentVariable(AskPass.ModeVariable) == "interactive";
+        var answer = AskPass.Answer(prompt, alias, interactive, a => CredentialStore.Read(a),
+            p => MessageBox.Show(
+                p.Trim() + "\n\nOnly choose Yes if you expected to connect to a new server (or its fingerprint matches what the server owner gave you).",
+                $"SSH Manager — new server: {alias}", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes);
+        if (answer is null) return 1;
+        Console.Out.Write(answer + "\n");
+        Console.Out.Flush();
+        return 0;
     }
 
     protected override void OnExit(ExitEventArgs e)

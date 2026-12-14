@@ -30,6 +30,38 @@ public sealed class OpenSshCli
     public string SshPath { get; }
     public string SshKeygenPath { get; }
 
+    // ---------- saved-password logins (opt-in, see CredentialStore / AskPass) ----------
+
+    /// <summary>The program ssh runs to ask for a password (SshManager.exe). Null = key/agent login only.</summary>
+    public string? AskPassProgram { get; set; }
+
+    /// <summary>Whether a host alias has a saved password. Set by the app (Credential Manager lookup).</summary>
+    public Func<string, bool>? HasSavedPassword { get; set; }
+
+    public bool UsesSavedPassword(string alias) => AskPassProgram is not null && HasSavedPassword?.Invoke(alias) == true;
+
+    /// <summary>
+    /// Login options for a non-interactive ssh: key/agent only (BatchMode, fails instead of prompting), or,
+    /// for a host with a saved password, prompts answered by the helper with a single attempt.
+    /// </summary>
+    public (List<string> Options, IReadOnlyDictionary<string, string>? Environment) LoginFor(string alias)
+        => UsesSavedPassword(alias)
+            ? ([.. AskPass.PasswordOptions, "-o", "ConnectTimeout=8"], AskPass.Environment(AskPassProgram!, alias, interactive: false))
+            : (["-o", "BatchMode=yes", "-o", "ConnectTimeout=8"], null);
+
+    /// <summary>"set" lines for a .cmd file so ssh in a visible terminal uses the saved password (empty if none).</summary>
+    public string TerminalEnvironmentLines(string alias)
+    {
+        if (!UsesSavedPassword(alias)) return "";
+        var sb = new System.Text.StringBuilder();
+        foreach (var (name, value) in AskPass.Environment(AskPassProgram!, alias, interactive: true))
+            sb.AppendLine($"set \"{name}={value.Replace("%", "%%").Replace("\"", "")}\"");
+        return sb.ToString();
+    }
+
+    /// <summary>Extra ssh options for a terminal session with a saved password ("" if none).</summary>
+    public string TerminalOptions(string alias) => UsesSavedPassword(alias) ? "-o NumberOfPasswordPrompts=1 " : "";
+
     private static string Resolve(string exe)
     {
         var system = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "OpenSSH", exe);
@@ -37,7 +69,8 @@ public sealed class OpenSshCli
     }
 
     /// <param name="input">Text written to the program's stdin (e.g. a script for <c>sh -s</c>); stdin is then closed.</param>
-    public async Task<CliResult> RunAsync(string exe, IEnumerable<string> args, TimeSpan timeout, CancellationToken ct = default, string? input = null)
+    public async Task<CliResult> RunAsync(string exe, IEnumerable<string> args, TimeSpan timeout, CancellationToken ct = default, string? input = null,
+        IReadOnlyDictionary<string, string>? environment = null)
     {
         var psi = new ProcessStartInfo(exe)
         {
@@ -48,6 +81,7 @@ public sealed class OpenSshCli
             RedirectStandardError = true,
         };
         foreach (var a in args) psi.ArgumentList.Add(a);
+        if (environment is not null) foreach (var (k, v) in environment) psi.Environment[k] = v;
 
         using var process = Process.Start(psi) ?? throw new InvalidOperationException($"Could not start {exe}.");
         if (input is not null)
@@ -82,19 +116,34 @@ public sealed class OpenSshCli
     public Task<CliResult> EffectiveConfigAsync(string alias, string configPath, CancellationToken ct = default)
         => RunAsync(SshPath, ["-G", "-F", configPath, alias], TimeSpan.FromSeconds(10), ct);
 
-    /// <summary>Non-interactive login that runs <c>exit</c>: succeeds only if key/agent auth works.</summary>
+    /// <summary>Non-interactive login that runs <c>exit</c>: key/agent auth, or the saved password if the host has one.</summary>
     public Task<CliResult> TestConnectionAsync(string alias, string? configPath, CancellationToken ct = default)
     {
-        var args = new List<string> { "-o", "BatchMode=yes", "-o", "ConnectTimeout=8" };
+        var (args, env) = LoginFor(alias);
         if (configPath is not null) { args.Add("-F"); args.Add(configPath); }
         args.Add(alias);
         args.Add("exit");
-        return RunAsync(SshPath, args, TimeSpan.FromSeconds(20), ct);
+        return RunAsync(SshPath, args, TimeSpan.FromSeconds(20), ct, environment: env);
     }
 
     /// <summary>Opens an interactive session in Windows Terminal, or a console window if wt.exe is missing.</summary>
     public void OpenInTerminal(string alias, string? configPath)
     {
+        if (UsesSavedPassword(alias))
+        {
+            // Via a .cmd so ssh gets the helper variables (the password itself never leaves Credential Manager).
+            var flag = configPath is null ? "" : $"-F \"{configPath}\" ";
+            var cmd = new System.Text.StringBuilder();
+            cmd.AppendLine("@echo off");
+            cmd.Append(TerminalEnvironmentLines(alias));
+            cmd.AppendLine($"\"{SshPath}\" {TerminalOptions(alias)}{flag}\"{alias.Replace("%", "%%")}\"");
+            cmd.AppendLine("if errorlevel 255 (echo. & echo If the saved password was rejected, update it on the host's Settings tab. & pause)");
+            cmd.AppendLine("(goto) 2>nul & del \"%~f0\"");
+            var path = Path.Combine(Path.GetTempPath(), $"sshmanager-{Guid.NewGuid():N}.cmd");
+            File.WriteAllText(path, cmd.ToString(), new System.Text.UTF8Encoding(false));
+            RunInTerminal(alias, "cmd.exe", ["/c", path]);
+            return;
+        }
         var sshArgs = new List<string>();
         if (configPath is not null) { sshArgs.Add("-F"); sshArgs.Add(configPath); }
         sshArgs.Add(alias);
@@ -142,7 +191,8 @@ public sealed class OpenSshCli
         if (banner is not null)
             foreach (var line in banner.Split('\n')) sb.AppendLine("echo " + Cmd(line.TrimEnd('\r')).Replace("&", "^&").Replace("<", "^<").Replace(">", "^>").Replace("|", "^|"));
         sb.AppendLine("echo.");
-        sb.AppendLine($"{Q(SshPath)} -t {flag}{Q(alias)} {Q(Cmd(remoteCommand))}");
+        sb.Append(TerminalEnvironmentLines(alias));
+        sb.AppendLine($"{Q(SshPath)} -t {TerminalOptions(alias)}{flag}{Q(alias)} {Q(Cmd(remoteCommand))}");
         sb.AppendLine("echo.");
         sb.AppendLine("echo Finished (exit code %ERRORLEVEL%). Go back to SSH Manager and press Refresh.");
         sb.AppendLine("pause");
@@ -153,9 +203,14 @@ public sealed class OpenSshCli
         RunInTerminal(title, "cmd.exe", ["/c", script]);
     }
 
-    /// <summary>Starts a hidden, long-running ssh (used for tunnels). Caller owns the process.</summary>
-    public Process StartHidden(IEnumerable<string> args)
+    /// <summary>
+    /// Starts a hidden, long-running ssh (used for tunnels). Caller owns the process. With <paramref name="alias"/>
+    /// and a saved password, BatchMode is relaxed so the helper can answer the password prompt.
+    /// </summary>
+    public Process StartHidden(IEnumerable<string> args, string? alias = null)
     {
+        if (alias is not null && UsesSavedPassword(alias))
+            args = AskPass.PasswordOptions.Concat(args.Select(a => a.Equals("BatchMode=yes", StringComparison.OrdinalIgnoreCase) ? "BatchMode=no" : a));
         var psi = new ProcessStartInfo(SshPath)
         {
             UseShellExecute = false,
@@ -165,6 +220,8 @@ public sealed class OpenSshCli
             RedirectStandardError = true,
         };
         foreach (var a in args) psi.ArgumentList.Add(a);
+        if (alias is not null && UsesSavedPassword(alias))
+            foreach (var (k, v) in AskPass.Environment(AskPassProgram!, alias, interactive: false)) psi.Environment[k] = v;
         var process = Process.Start(psi) ?? throw new InvalidOperationException("Could not start ssh.");
         process.StandardInput.Close();
         return process;

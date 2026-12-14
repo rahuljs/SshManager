@@ -37,6 +37,14 @@ Requires Windows 10 1809 or later (x64) and the built-in OpenSSH client.
 - Undo/redo for every edit, Undo on delete, per-host "discard changes".
 - **Import from PuTTY**: saved sessions (read-only from the registry) become hosts in a `PuTTY` group.
 
+**Password servers**
+- **Set up key login** (recommended): one click creates or picks a key and opens a terminal where you type the
+  server password once; the key is added to `authorized_keys` and the password is never needed again.
+- **Save password** (opt-in, per host): stored in Windows Credential Manager, encrypted for your account on this PC.
+  SSH Manager acts as ssh's `SSH_ASKPASS` helper and answers only that host's password prompt; the password never
+  appears on a command line, in the ssh config or in the app's files. Unknown host keys are never accepted silently.
+  **Forget password** removes it.
+
 **Keys**
 - Every private key in `.ssh` with type, size, fingerprint, comment, passphrase, and which hosts use it.
 - Flags missing `.pub` files, unused keys, keys other users can read, and hosts pointing at missing keys.
