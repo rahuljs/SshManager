@@ -5,6 +5,11 @@
 A Windows desktop app (.NET 8, WPF, Fluent UI) for managing `~/.ssh/config` hosts, keys and
 tunnels without hand-editing files — and for looking after the servers behind them.
 
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/hosts-light.png" />
+  <img src="docs/screenshots/hosts-dark.png" alt="Hosts page: grouped host list with favourites, and the settings form of the selected host" />
+</picture>
+
 ## Install
 
 1. Download **`SshManager-Setup-x.y.z.exe`** from the [latest release](https://github.com/rahuljs/SshManager/releases/latest).
@@ -26,6 +31,14 @@ Uninstalling (Settings ▸ Apps) never touches your `.ssh` folder.
 Requires Windows 10 1809 or later (x64) and the built-in OpenSSH client.
 
 ## Features
+
+| | |
+|---|---|
+| **Sites**: every hosted site, with a file browser<br><img src="docs/screenshots/sites.png" alt="Sites tab with the site list and a folder listing" /> | **Dashboard**: server health, worst first<br><img src="docs/screenshots/dashboard.png" alt="Dashboard with critical, warning and healthy servers" /> |
+| **Commands**: run and save commands per site<br><img src="docs/screenshots/commands.png" alt="Commands tab with command output" /> | **Keys**: what each key is and which hosts use it<br><img src="docs/screenshots/keys.png" alt="Keys page" /> |
+| **Quick connect**: Ctrl+K<br><img src="docs/screenshots/quick-connect.png" alt="Quick connect search box" /> | |
+
+*The screenshots use made-up servers.*
 
 **Hosts**
 - Card list grouped by a `# group: Name` comment, with ★ favourites, recent hosts, a status dot from
@@ -123,6 +136,9 @@ Release build (tests, self-contained publish, portable zip, and the setup if
 ```powershell
 pwsh build/release.ps1 -Version 1.0.0
 ```
+
+Screenshots: `pwsh tools/demo/start-demo.ps1` (`-Theme Light` for the light one) opens the app with made-up hosts, its own
+settings (`--state`) and a fake ssh (`--ssh`), all under `C:\Demo`. It never touches your real config or servers.
 
 ## Releasing
 
