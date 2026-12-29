@@ -62,7 +62,8 @@ public partial class App : Application
         var sshDir = Arg(e.Args, "--ssh-dir")
                      ?? (configPath is null ? ConfigFileService.DefaultSshDirectory : Path.GetDirectoryName(Path.GetFullPath(configPath))!);
 
-        var window = new MainWindow(new StartupOptions(configPath, Path.GetFullPath(sshDir)));
+        var window = new MainWindow(new StartupOptions(configPath, Path.GetFullPath(sshDir),
+            Arg(e.Args, "--state") is { } state ? Path.GetFullPath(state) : null, Arg(e.Args, "--ssh")));
         MainWindow = window;
         // "--tray" (used by Start with Windows) starts hidden in the notification area.
         if (!e.Args.Contains("--tray")) window.Show();

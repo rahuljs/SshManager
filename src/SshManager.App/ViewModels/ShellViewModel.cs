@@ -12,20 +12,23 @@ using Wpf.Ui.Controls;
 
 namespace SshManager.App.ViewModels;
 
-public sealed record StartupOptions(string? ConfigPath, string SshDirectory);
+/// <param name="StatePath">Other settings file (--state); null = %APPDATA%\SshManager\state.json.</param>
+/// <param name="SshPath">Other ssh program (--ssh), used by the screenshot demo; null = Windows OpenSSH.</param>
+public sealed record StartupOptions(string? ConfigPath, string SshDirectory, string? StatePath = null, string? SshPath = null);
 
 public sealed record NavItem(string Title, SymbolRegular Icon, object Page);
 
 /// <summary>Window-level state: navigation, save/undo, external changes, quick-connect palette.</summary>
 public sealed partial class ShellViewModel : ObservableObject, IDisposable
 {
-    private readonly AppStateStore _store = new();
+    private readonly AppStateStore _store;
     private FileSystemWatcher? _watcher;
 
     public ShellViewModel(StartupOptions options, Action<string> applyTheme)
     {
+        _store = new AppStateStore(options.StatePath);
         State = _store.Load();
-        Session = new ConfigSession(options.ConfigPath, options.SshDirectory, new OpenSshCli
+        Session = new ConfigSession(options.ConfigPath, options.SshDirectory, new OpenSshCli(options.SshPath)
         {
             // Saved passwords (opt-in per host) are answered by this same exe acting as ssh's SSH_ASKPASS helper.
             AskPassProgram = Environment.ProcessPath,
