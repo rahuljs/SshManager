@@ -247,10 +247,10 @@
                                         <Border Padding="10,8" CornerRadius="6" Background="{DynamicResource ControlFillColorSecondaryBrush}"
                                                 DataContext="{Binding DataContext.SelectedHost, RelativeSource={RelativeSource AncestorType=UserControl}}">
                                             <StackPanel>
-                                                <StackPanel Orientation="Horizontal">
-                                                    <ui:SymbolIcon x:Name="LoginIcon" Symbol="Key24" FontSize="16" Margin="0,0,6,0" />
-                                                    <TextBlock Text="{Binding LoginText}" TextWrapping="Wrap" MaxWidth="420" VerticalAlignment="Center" />
-                                                </StackPanel>
+                                                <DockPanel>
+                                                    <ui:SymbolIcon x:Name="LoginIcon" DockPanel.Dock="Left" Symbol="Key24" FontSize="16" Margin="0,0,6,0" />
+                                                    <TextBlock Text="{Binding LoginText}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                                </DockPanel>
                                                 <WrapPanel Margin="0,8,0,0">
                                                     <ui:Button Icon="{ui:SymbolIcon KeyMultiple20}" Content="Set up key login" Margin="0,0,6,0" Padding="10,4"
                                                                Command="{Binding DataContext.SetUpKeyLoginCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
