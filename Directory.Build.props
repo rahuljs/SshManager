@@ -1,7 +1,7 @@
 <Project>
   <!-- Shared metadata. CI overrides Version from the release tag: -p:Version=1.2.3 -->
   <PropertyGroup>
-    <Version>1.1.0</Version>
+    <Version>1.1.1</Version>
     <Product>SSH Manager</Product>
     <Company>rahuljs</Company>
     <Authors>rahuljs</Authors>
