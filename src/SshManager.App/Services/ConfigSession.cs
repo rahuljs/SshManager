@@ -36,8 +36,15 @@ public sealed class ConfigSource(ConfigFileService file, bool isMain)
 public sealed partial class ConfigSession : ObservableObject
 {
     private readonly List<Dictionary<string, string>> _history = new();
+    /// <summary>What each history step also changed outside the config (null for most); parallel to <see cref="_history"/>.</summary>
+    private readonly List<StepEffect?> _effects = new();
     private readonly BackupService _backups = new();
     private int _index = -1;
+    /// <summary>The history step that matches the files on disk.</summary>
+    private int _savedIndex = -1;
+
+    /// <summary>A change kept outside the ssh config that must follow undo, redo and "discard changes".</summary>
+    public sealed record StepEffect(Action Undo, Action Redo);
 
     public ConfigSession(string? configPath, string sshDirectory, OpenSshCli cli)
     {
@@ -69,6 +76,7 @@ public sealed partial class ConfigSession : ObservableObject
 
     public void Load()
     {
+        RevertUnsavedEffects();
         Main.Load();
         var sources = new List<ConfigSource> { Main };
         foreach (var path in IncludeResolver.Resolve(Main.Document, SshDirectory, Main.File.ConfigPath))
@@ -81,20 +89,34 @@ public sealed partial class ConfigSession : ObservableObject
 
         _history.Clear();
         _history.Add(Snapshot());
-        _index = 0;
+        _effects.Clear();
+        _effects.Add(null);
+        _index = _savedIndex = 0;
         UpdateFlags();
         Reloaded?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>Records the current state as one undo step. Call after every edit.</summary>
-    public void Commit()
+    /// <param name="effect">Something already done outside the config that belongs to this step.</param>
+    public void Commit(StepEffect? effect = null)
     {
         var snapshot = Snapshot();
-        if (_index >= 0 && SameSnapshot(snapshot, _history[_index])) { UpdateFlags(); return; }
+        if (effect is null && _index >= 0 && SameSnapshot(snapshot, _history[_index])) { UpdateFlags(); return; }
 
-        if (_index < _history.Count - 1) _history.RemoveRange(_index + 1, _history.Count - _index - 1);
+        if (_index < _history.Count - 1)
+        {
+            _history.RemoveRange(_index + 1, _history.Count - _index - 1);
+            _effects.RemoveRange(_index + 1, _effects.Count - _index - 1);
+            _savedIndex = Math.Min(_savedIndex, _index);
+        }
         _history.Add(snapshot);
-        if (_history.Count > 200) _history.RemoveAt(0);
+        _effects.Add(effect);
+        if (_history.Count > 200)
+        {
+            _history.RemoveAt(0);
+            _effects.RemoveAt(0);
+            _savedIndex = Math.Max(0, _savedIndex - 1);
+        }
         _index = _history.Count - 1;
         UpdateFlags();
         Changed?.Invoke(this, EventArgs.Empty);
@@ -103,6 +125,7 @@ public sealed partial class ConfigSession : ObservableObject
     public void Undo()
     {
         if (_index <= 0) return;
+        _effects[_index]?.Undo();
         _index--;
         Restore(_history[_index]);
     }
@@ -111,7 +134,16 @@ public sealed partial class ConfigSession : ObservableObject
     {
         if (_index >= _history.Count - 1) return;
         _index++;
+        _effects[_index]?.Redo();
         Restore(_history[_index]);
+    }
+
+    /// <summary>Takes back outside changes of steps that were never saved (before a reload, or when closing without saving).</summary>
+    public void RevertUnsavedEffects()
+    {
+        for (int i = _index; i > _savedIndex; i--) _effects[i]?.Undo();
+        for (int i = _index + 1; i <= _savedIndex; i++) _effects[i]?.Redo();
+        _savedIndex = _index;
     }
 
     private void Restore(Dictionary<string, string> snapshot)
@@ -132,6 +164,7 @@ public sealed partial class ConfigSession : ObservableObject
     private void UpdateFlags()
     {
         IsDirty = Sources.Any(s => s.IsDirty);
+        if (!IsDirty) _savedIndex = _index;
         CanUndo = _index > 0;
         CanRedo = _index < _history.Count - 1;
     }

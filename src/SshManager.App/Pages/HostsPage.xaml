@@ -38,13 +38,21 @@
                 </ItemsControl>
             </StackPanel>
 
-            <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
+            <WrapPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
                 <ui:Button Appearance="Primary" Icon="{ui:SymbolIcon Add24}" Content="New host" Command="{Binding NewHostCommand}"
                            ToolTip="Ctrl+N" Margin="0,0,6,0" />
                 <ui:Button AutomationProperties.Name="Duplicate host" Icon="{ui:SymbolIcon Copy24}" Command="{Binding DuplicateHostCommand}" ToolTip="Duplicate (Ctrl+D)" Margin="0,0,6,0" />
                 <ui:Button AutomationProperties.Name="Delete host" Icon="{ui:SymbolIcon Delete24}" Command="{Binding DeleteHostCommand}" ToolTip="Delete (Del) — you can Undo" Margin="0,0,6,0" />
-                <ui:Button AutomationProperties.Name="Import PuTTY sessions" Icon="{ui:SymbolIcon ArrowImport24}" Command="{Binding ImportPuttyCommand}" ToolTip="Import PuTTY sessions" />
-            </StackPanel>
+                <ui:Button AutomationProperties.Name="Import hosts" Icon="{ui:SymbolIcon ArrowImport24}" ToolTip="Import hosts" Margin="0,0,6,0" Click="Import_Click">
+                    <ui:Button.ContextMenu>
+                        <ContextMenu>
+                            <MenuItem Header="From file…" Command="{Binding ImportFileCommand}" />
+                            <MenuItem Header="From PuTTY…" Command="{Binding ImportPuttyCommand}" />
+                        </ContextMenu>
+                    </ui:Button.ContextMenu>
+                </ui:Button>
+                <ui:Button AutomationProperties.Name="Export hosts" Icon="{ui:SymbolIcon ArrowExportLtr24}" Command="{Binding ExportCommand}" ToolTip="Export hosts to a file" />
+            </WrapPanel>
 
             <Grid>
                 <ListBox AutomationProperties.Name="Hosts" x:Name="HostList" ItemsSource="{Binding HostsView}" SelectedItem="{Binding SelectedHost}"
@@ -86,6 +94,8 @@
                                                   CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
                                         <Separator />
                                         <MenuItem Header="Duplicate" Command="{Binding DuplicateHostCommand}"
+                                                  CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                        <MenuItem Header="Export…" Command="{Binding ExportCommand}"
                                                   CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
                                         <MenuItem Header="Delete" Command="{Binding DeleteHostCommand}"
                                                   CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />

@@ -53,9 +53,9 @@
                 <StackPanel Orientation="Horizontal">
                     <ui:Button Appearance="Primary" Icon="{ui:SymbolIcon Save24}" Content="Save" Command="{Binding SaveCommand}"
                                ToolTip="Save (Ctrl+S)" Margin="0,0,6,0" />
-                    <ui:Button Icon="{ui:SymbolIcon ArrowUndo24}" Command="{Binding UndoCommand}" ToolTip="Undo (Ctrl+Z)" Margin="0,0,6,0" />
-                    <ui:Button Icon="{ui:SymbolIcon ArrowRedo24}" Command="{Binding RedoCommand}" ToolTip="Redo (Ctrl+Y)" Margin="0,0,6,0" />
-                    <ui:Button Icon="{ui:SymbolIcon ArrowClockwise24}" Command="{Binding ReloadCommand}" ToolTip="Reload from disk" Margin="0,0,12,0" />
+                    <ui:Button AutomationProperties.Name="Undo" Icon="{ui:SymbolIcon ArrowUndo24}" Command="{Binding UndoCommand}" ToolTip="Undo (Ctrl+Z)" Margin="0,0,6,0" />
+                    <ui:Button AutomationProperties.Name="Redo" Icon="{ui:SymbolIcon ArrowRedo24}" Command="{Binding RedoCommand}" ToolTip="Redo (Ctrl+Y)" Margin="0,0,6,0" />
+                    <ui:Button AutomationProperties.Name="Reload from disk" Icon="{ui:SymbolIcon ArrowClockwise24}" Command="{Binding ReloadCommand}" ToolTip="Reload from disk" Margin="0,0,12,0" />
                     <ui:Button Icon="{ui:SymbolIcon Search24}" Content="Quick connect" Command="{Binding OpenPaletteCommand}"
                                ToolTip="Ctrl+K" Appearance="Transparent" />
                 </StackPanel>

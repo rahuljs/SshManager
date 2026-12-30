@@ -92,6 +92,16 @@ public sealed class SshConfigDocument
         return block;
     }
 
+    /// <summary>Appends a section from another file, using this file's line endings.</summary>
+    public ConfigBlock AddBlock(ConfigBlock source)
+    {
+        EnsureSeparatedFromPrevious(LastContainer);
+        var copy = source.Clone();
+        foreach (var line in copy.AllLines) line.LineEnding = NewLine;
+        Blocks.Add(copy);
+        return copy;
+    }
+
     /// <summary>Inserts a copy of <paramref name="source"/> right after it, renamed to <paramref name="newAlias"/>.</summary>
     public ConfigBlock Duplicate(ConfigBlock source, string newAlias)
     {

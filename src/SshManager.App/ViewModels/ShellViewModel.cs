@@ -197,6 +197,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
             if (outcome.Success)
             {
                 ExternalChange = false;
+                SaveState(); // extras that came with an import are kept once the config is
                 Toast.Success(outcome.Message);
             }
             else

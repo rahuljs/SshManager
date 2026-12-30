@@ -257,6 +257,11 @@ public partial class MainWindow : FluentWindow
             _vm.Tunnels.StopAll();
         }
 
+        if (_vm.Session.IsDirty)
+        {
+            _vm.Session.RevertUnsavedEffects();
+            _vm.SaveState();
+        }
         WindowsIntegration.UnregisterQuickConnectHotkey(_hwnd);
         _tray.Dispose();
         _vm.Dispose();

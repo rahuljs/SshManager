@@ -1,0 +1,102 @@
+<UserControl x:Class="SshManager.App.Dialogs.ImportView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:vm="clr-namespace:SshManager.App.ViewModels"
+             xmlns:diff="clr-namespace:SshManager.Core.Diff;assembly=SshManager.Core"
+             Width="760">
+    <DockPanel>
+        <TextBlock DockPanel.Dock="Top" Text="{Binding NotesText}" TextWrapping="Wrap" Margin="0,0,0,8"
+                   Visibility="{Binding NotesText, Converter={StaticResource VisibleWhen}}" />
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,0,0,0">
+                <TextBlock Text="{Binding CountText}" VerticalAlignment="Center" Margin="0,0,10,0" Style="{StaticResource Hint}" />
+                <ui:Button Content="Select all" Margin="0,0,6,0" Command="{Binding SelectAllCommand}" />
+                <ui:Button Content="None" Command="{Binding SelectNoneCommand}" />
+            </StackPanel>
+            <ui:TextBox AutomationProperties.Name="Search this list" PlaceholderText="Search" Icon="{ui:SymbolIcon Search24}"
+                        Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" />
+        </DockPanel>
+        <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+            <CheckBox IsChecked="{Binding WithExtras}" Content="Also import favourites, start folders, sites, saved commands and tunnels"
+                      Visibility="{Binding HasExtras, Converter={StaticResource VisibleWhen}}" />
+            <TextBlock Style="{StaticResource Hint}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0"
+                       Text="Select all ticks only new hosts with nothing to check. Your ssh config is not written until you press Save, and Undo takes the whole import back. Imported commands always ask before running." />
+        </StackPanel>
+        <Border BorderThickness="1" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" CornerRadius="6">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Height="400">
+                <ItemsControl ItemsSource="{Binding Groups}" Margin="0,0,0,8">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type vm:TransferGroup}">
+                            <StackPanel Visibility="{Binding IsVisible, Converter={StaticResource VisibleWhen}}">
+                            <CheckBox IsThreeState="False" IsChecked="{Binding IsSelected}" IsEnabled="{Binding CanSelect}" Margin="8,8,0,2"
+                                      AutomationProperties.Name="{Binding TickName}">
+                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                            </CheckBox>
+                                <ItemsControl ItemsSource="{Binding Rows}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type vm:ImportRow}">
+                                            <StackPanel Margin="28,0,12,6" Visibility="{Binding IsVisible, Converter={StaticResource VisibleWhen}}">
+                                                <DockPanel>
+                                                    <TextBlock DockPanel.Dock="Right" Text="{Binding StatusText}" FontSize="12" VerticalAlignment="Center" Margin="8,0,0,0" />
+                                                    <CheckBox IsChecked="{Binding IsSelected}" IsEnabled="{Binding CanSelect}" AutomationProperties.Name="{Binding}">
+                                                        <TextBlock TextTrimming="CharacterEllipsis">
+                                                            <Run Text="{Binding Title, Mode=OneWay}" />
+                                                            <Run Text="{Binding Subtitle, Mode=OneWay}" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                                        </TextBlock>
+                                                    </CheckBox>
+                                                </DockPanel>
+                                                <StackPanel Margin="28,0,0,0">
+                                                    <TextBlock Text="{Binding ExtrasText}" Style="{StaticResource Hint}" TextWrapping="Wrap"
+                                                               Visibility="{Binding ExtrasText, Converter={StaticResource VisibleWhen}}" />
+                                                    <TextBlock Text="{Binding Notes}" Style="{StaticResource FieldWarning}" TextWrapping="Wrap"
+                                                               Visibility="{Binding Notes, Converter={StaticResource VisibleWhen}}" />
+                                                    <StackPanel Visibility="{Binding RiskText, Converter={StaticResource VisibleWhen}}">
+                                                        <TextBlock Style="{StaticResource FieldError}" Visibility="Visible" TextWrapping="Wrap"
+                                                                   Text="Can run a program on this PC or contact another computer. Tick it only if you know these lines:" />
+                                                        <TextBlock Text="{Binding RiskText}" FontFamily="Cascadia Mono, Consolas" FontSize="12" TextWrapping="Wrap" />
+                                                    </StackPanel>
+                                                    <StackPanel Margin="0,4,0,0" Visibility="{Binding IsNameTaken, Converter={StaticResource VisibleWhen}}">
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <ComboBox SelectedIndex="{Binding Choice}" Width="210" AutomationProperties.Name="What to do with this host">
+                                                                <ComboBoxItem Content="Skip" />
+                                                                <ComboBoxItem Content="Import with a new name" IsEnabled="{Binding CanRename}" />
+                                                                <ComboBoxItem Content="Replace mine" />
+                                                            </ComboBox>
+                                                            <ui:TextBox Width="220" Margin="8,0,0,0" AutomationProperties.Name="New name"
+                                                                        Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}"
+                                                                        Visibility="{Binding IsRenaming, Converter={StaticResource VisibleWhen}}" />
+                                                        </StackPanel>
+                                                        <Expander Header="See differences (red is yours, green is in the file)" Margin="0,4,0,0">
+                                                            <ItemsControl ItemsSource="{Binding Differences}">
+                                                                <ItemsControl.ItemTemplate>
+                                                                    <DataTemplate DataType="{x:Type diff:DiffLine}">
+                                                                        <Border x:Name="Row" Padding="8,1">
+                                                                            <TextBlock FontFamily="Consolas" TextWrapping="Wrap"><Run Text="{Binding Prefix, Mode=OneWay}" /><Run Text=" " /><Run Text="{Binding Text, Mode=OneWay}" /></TextBlock>
+                                                                        </Border>
+                                                                        <DataTemplate.Triggers>
+                                                                            <DataTrigger Binding="{Binding Kind}" Value="Added">
+                                                                                <Setter TargetName="Row" Property="Background" Value="#332EA043" />
+                                                                            </DataTrigger>
+                                                                            <DataTrigger Binding="{Binding Kind}" Value="Removed">
+                                                                                <Setter TargetName="Row" Property="Background" Value="#33E5534B" />
+                                                                            </DataTrigger>
+                                                                        </DataTemplate.Triggers>
+                                                                    </DataTemplate>
+                                                                </ItemsControl.ItemTemplate>
+                                                            </ItemsControl>
+                                                        </Expander>
+                                                    </StackPanel>
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </Border>
+    </DockPanel>
+</UserControl>

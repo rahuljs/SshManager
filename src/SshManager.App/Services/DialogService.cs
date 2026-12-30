@@ -22,6 +22,19 @@ public sealed class DialogService
     public bool ShowForm(string title, object content, string primary, Func<string?>? validate = null)
         => DialogWindow.Show(Owner, title, content, primary, validate: validate) == DialogChoice.Primary;
 
+    /// <summary>Where to save, or null when cancelled. Windows asks before replacing a file.</summary>
+    public string? PickSaveFile(string title, string fileName, string filter)
+    {
+        var dialog = new Microsoft.Win32.SaveFileDialog { Title = title, FileName = fileName, Filter = filter, AddExtension = true };
+        return dialog.ShowDialog(Owner) == true ? dialog.FileName : null;
+    }
+
+    public string? PickOpenFile(string title, string filter)
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog { Title = title, Filter = filter, CheckFileExists = true };
+        return dialog.ShowDialog(Owner) == true ? dialog.FileName : null;
+    }
+
     public bool ReviewChanges(IReadOnlyList<FileDiff> diffs)
         => DialogWindow.Show(Owner, "Review changes", new ReviewChangesView { DataContext = diffs }, "Save") == DialogChoice.Primary;
 }

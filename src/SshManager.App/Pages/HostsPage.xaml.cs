@@ -48,6 +48,15 @@ public partial class HostsPage : UserControl
         SearchBox.SelectAll();
     }
 
+    private void Import_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { ContextMenu: { } menu } button) return;
+        menu.DataContext = _vm;
+        menu.PlacementTarget = button;
+        menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Top;
+        menu.IsOpen = true;
+    }
+
     private void ApplyRaw_Click(object sender, RoutedEventArgs e)
     {
         if (_vm is null) return;

@@ -48,6 +48,11 @@ Requires Windows 10 1809 or later (x64) and the built-in OpenSSH client.
 - Hosts inside `Include`d files are listed with a file badge and saved back to their own file.
 - **Connect** opens Windows Terminal; **Test** does a non-interactive login (`BatchMode=yes`).
 - Undo/redo for every edit, Undo on delete, per-host "discard changes".
+- **Export** all or some hosts to a file, either with what SSH Manager knows about them (favourites, start folders, sites,
+  saved commands, tunnels) or as a plain ssh config. Passwords and private keys are never exported.
+- **Import from a file**: an SSH Manager export or any ssh config. Pick the hosts you want; for a name you already use,
+  compare the two and skip, rename or replace. Hosts with lines that can run a program on your PC (such as `ProxyCommand`)
+  start unticked with the line shown, imported commands always ask before running, and one Undo takes it all back.
 - **Import from PuTTY**: saved sessions (read-only from the registry) become hosts in a `PuTTY` group.
 
 **Commands and sites**
