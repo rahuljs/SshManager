@@ -32,8 +32,8 @@ Requires Windows 10 1809 or later (x64) and the built-in OpenSSH client.
 
 ## Install on Ubuntu
 
-For Ubuntu 22.04 and later (64-bit Intel/AMD). Releases after 1.1.2 include a `.deb`; until then, build it as shown
-under [Build and run](#build-and-run). Then:
+For Ubuntu 22.04 and later (64-bit Intel/AMD). Download **`sshmanager_x.y.z_amd64.deb`** from the
+[latest release](https://github.com/rahuljs/SshManager/releases/latest), then in that folder:
 
 ```bash
 sudo apt install ./sshmanager_x.y.z_amd64.deb
