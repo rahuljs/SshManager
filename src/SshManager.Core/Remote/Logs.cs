@@ -12,6 +12,9 @@ public sealed record LogFile(string Path, long Size, DateTime Modified, bool Rea
     public string SizeText => IsEventLog ? "" : SystemInfo.FormatKb(Math.Max(1, Size / 1024));
     public string ModifiedText => Modified == DateTime.MinValue ? "" : Modified.ToString("g");
     public bool IsLarge => Size > 50L * 1024 * 1024;
+
+    /// <summary>What screen readers say for this row.</summary>
+    public override string ToString() => $"{Name}, {Folder}";
 }
 
 public enum LogLevel { Other, Notice, Warning, Error }

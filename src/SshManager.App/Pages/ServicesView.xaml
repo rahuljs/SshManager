@@ -11,7 +11,7 @@
                        ToolTip="List services and their state (systemctl / Get-Service). Read-only." />
             <CheckBox DockPanel.Dock="Left" Content="Important only" IsChecked="{Binding ImportantOnly}" VerticalAlignment="Center" Margin="0,0,10,0"
                       ToolTip="Web, database, mail, SSH, firewall and other key services, plus anything that failed" />
-            <ui:TextBox DockPanel.Dock="Left" Width="200" PlaceholderText="Search all services" Icon="{ui:SymbolIcon Search24}"
+            <ui:TextBox AutomationProperties.Name="Search all services" DockPanel.Dock="Left" Width="200" PlaceholderText="Search all services" Icon="{ui:SymbolIcon Search24}"
                         Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,10,0" />
             <TextBlock Text="{Binding Summary}" Style="{StaticResource Hint}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
         </DockPanel>
@@ -66,11 +66,11 @@
                                         <TextBlock Grid.Column="3" Text="{Binding StartupText}" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="0,0,10,0" />
                                         <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center"
                                                     Visibility="{Binding DataContext.CanAdminister, ElementName=Root, Converter={StaticResource VisibleWhen}}">
-                                            <ui:Button Icon="{ui:SymbolIcon ArrowClockwise24}" Appearance="Transparent" Padding="6" ToolTip="Restart"
+                                            <ui:Button AutomationProperties.Name="Restart service" Icon="{ui:SymbolIcon ArrowClockwise24}" Appearance="Transparent" Padding="6" ToolTip="Restart"
                                                        Command="{Binding DataContext.RestartCommand, ElementName=Root}" CommandParameter="{Binding}" />
-                                            <ui:Button x:Name="StartBtn" Icon="{ui:SymbolIcon Play24}" Appearance="Transparent" Padding="6" ToolTip="Start"
+                                            <ui:Button AutomationProperties.Name="Start service" x:Name="StartBtn" Icon="{ui:SymbolIcon Play24}" Appearance="Transparent" Padding="6" ToolTip="Start"
                                                        Command="{Binding DataContext.StartCommand, ElementName=Root}" CommandParameter="{Binding}" />
-                                            <ui:Button x:Name="StopBtn" Icon="{ui:SymbolIcon Stop24}" Appearance="Transparent" Padding="6" ToolTip="Stop"
+                                            <ui:Button AutomationProperties.Name="Stop service" x:Name="StopBtn" Icon="{ui:SymbolIcon Stop24}" Appearance="Transparent" Padding="6" ToolTip="Stop"
                                                        Command="{Binding DataContext.StopCommand, ElementName=Root}" CommandParameter="{Binding}" Visibility="Collapsed" />
                                         </StackPanel>
                                     </Grid>

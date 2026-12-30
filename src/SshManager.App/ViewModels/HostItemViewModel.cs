@@ -26,6 +26,10 @@ public sealed partial class HostItemViewModel : ObservableObject
     [ObservableProperty] private string _statusText = "Not tested yet";
 
     public string Alias => Block.Alias;
+
+    /// <summary>What screen readers say for this row.</summary>
+    public override string ToString() => $"{Title}, {Subtitle}";
+
     public string Title => Block.IsMatch ? "Match " + Block.Patterns : Block.Patterns;
     public string Initial => Block.IsWildcard ? "*" : Alias.Length > 0 ? Alias[..1].ToUpperInvariant() : "?";
 

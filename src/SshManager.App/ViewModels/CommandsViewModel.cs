@@ -19,6 +19,9 @@ public sealed class SiteItem(SiteEntry entry, bool isHome = false)
     public string Name => IsHome ? "Home folder" : Entry.Name;
     public string Folder => IsHome ? "~" : Entry.Folder;
     public string Detail => IsHome ? "where ssh logs in" : Entry.KindsText;
+
+    /// <summary>What screen readers say for this row.</summary>
+    public override string ToString() => $"{Name}, {Folder}";
 }
 
 /// <summary>

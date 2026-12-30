@@ -28,7 +28,7 @@
                 <TextBlock Text="{Binding Error}" TextWrapping="Wrap" />
             </Border>
             <Border Style="{StaticResource Card}" Padding="0">
-                <ListBox ItemsSource="{Binding Sites}" SelectedItem="{Binding SelectedSite}" BorderThickness="0" Background="Transparent"
+                <ListBox AutomationProperties.Name="Sites and folders" ItemsSource="{Binding Sites}" SelectedItem="{Binding SelectedSite}" BorderThickness="0" Background="Transparent"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                     <ListBox.ItemTemplate>
                         <DataTemplate DataType="{x:Type vm:SiteItem}">
@@ -44,7 +44,7 @@
                                                   CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
                                     </ContextMenu>
                                 </DockPanel.ContextMenu>
-                                <ui:Button x:Name="Remove" DockPanel.Dock="Right" Appearance="Transparent" Padding="4" Icon="{ui:SymbolIcon Dismiss16}"
+                                <ui:Button AutomationProperties.Name="Remove from this list" x:Name="Remove" DockPanel.Dock="Right" Appearance="Transparent" Padding="4" Icon="{ui:SymbolIcon Dismiss16}"
                                            ToolTip="Remove from this list (nothing changes on the server)" Visibility="Collapsed"
                                            Command="{Binding DataContext.RemoveSiteCommand, ElementName=Root}" CommandParameter="{Binding}" />
                                 <StackPanel>
@@ -81,15 +81,15 @@
 
             <StackPanel>
                 <DockPanel Margin="0,0,0,6">
-                    <ui:Button DockPanel.Dock="Right" Icon="{ui:SymbolIcon Pin20}" Padding="8,4" Margin="6,0,0,0"
+                    <ui:Button AutomationProperties.Name="Make Connect always open in this folder" DockPanel.Dock="Right" Icon="{ui:SymbolIcon Pin20}" Padding="8,4" Margin="6,0,0,0"
                                Command="{Binding UseAsStartFolderCommand}" ToolTip="Make Connect always open in this folder" />
                     <ui:Button DockPanel.Dock="Right" Icon="{ui:SymbolIcon WindowConsole20}" Content="Shell here" Padding="10,4" Margin="6,0,0,0"
                                Command="{Binding OpenShellHereCommand}" ToolTip="Open a terminal logged in to this folder" />
                     <TextBlock Text="Folder" VerticalAlignment="Center" Margin="0,0,8,0" />
-                    <ui:TextBox Text="{Binding Folder, UpdateSourceTrigger=PropertyChanged}" FontFamily="Cascadia Mono, Consolas"
+                    <ui:TextBox AutomationProperties.Name="Folder" Text="{Binding Folder, UpdateSourceTrigger=PropertyChanged}" FontFamily="Cascadia Mono, Consolas"
                                 PlaceholderText="home folder (~)" />
                 </DockPanel>
-                <TextBox x:Name="CommandBox" Text="{Binding CommandText, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True"
+                <TextBox AutomationProperties.Name="Command" x:Name="CommandBox" Text="{Binding CommandText, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True"
                          FontFamily="Cascadia Mono, Consolas" MinHeight="56" MaxHeight="160" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
                          PreviewKeyDown="CommandBox_PreviewKeyDown"
                          ToolTip="Ctrl+Enter runs. Several lines run as one script." />
@@ -105,7 +105,7 @@
             </StackPanel>
 
             <!-- Suggestions for the selected site -->
-            <ItemsControl Grid.Row="1" ItemsSource="{Binding Suggestions}" Margin="0,4,0,4">
+            <ItemsControl AutomationProperties.Name="Suggested commands" Grid.Row="1" ItemsSource="{Binding Suggestions}" Margin="0,4,0,4">
                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                     <DataTemplate DataType="{x:Type core:CommandSuggestion}">
@@ -119,17 +119,17 @@
             <Border Grid.Row="2" Style="{StaticResource Card}" Padding="0" Margin="0,0,0,8" MaxHeight="190"
                     Visibility="{Binding Saved.Count, Converter={StaticResource VisibleWhen}}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <ItemsControl ItemsSource="{Binding Saved}">
+                    <ItemsControl AutomationProperties.Name="Saved commands" ItemsSource="{Binding Saved}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate DataType="{x:Type core:SavedCommand}">
                                 <Border Padding="12,5" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
                                     <DockPanel>
                                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                                            <ui:Button Appearance="Transparent" Padding="6,3" Icon="{ui:SymbolIcon Play20}" ToolTip="Run"
+                                            <ui:Button AutomationProperties.Name="Run saved command" Appearance="Transparent" Padding="6,3" Icon="{ui:SymbolIcon Play20}" ToolTip="Run"
                                                        Command="{Binding DataContext.RunSavedCommand, ElementName=Root}" CommandParameter="{Binding}" />
-                                            <ui:Button Appearance="Transparent" Padding="6,3" Icon="{ui:SymbolIcon Edit20}" ToolTip="Put in the command box to edit"
+                                            <ui:Button AutomationProperties.Name="Put in the command box to edit" Appearance="Transparent" Padding="6,3" Icon="{ui:SymbolIcon Edit20}" ToolTip="Put in the command box to edit"
                                                        Command="{Binding DataContext.LoadSavedCommand, ElementName=Root}" CommandParameter="{Binding}" />
-                                            <ui:Button Appearance="Transparent" Padding="6,3" Icon="{ui:SymbolIcon Delete20}" ToolTip="Delete"
+                                            <ui:Button AutomationProperties.Name="Delete saved command" Appearance="Transparent" Padding="6,3" Icon="{ui:SymbolIcon Delete20}" ToolTip="Delete"
                                                        Command="{Binding DataContext.DeleteSavedCommand, ElementName=Root}" CommandParameter="{Binding}" />
                                         </StackPanel>
                                         <StackPanel VerticalAlignment="Center">
@@ -156,8 +156,8 @@
             <DockPanel Grid.Row="3">
                 <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4">
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                        <ui:Button Appearance="Transparent" Padding="6,3" Icon="{ui:SymbolIcon Copy20}" ToolTip="Copy output" Command="{Binding CopyOutputCommand}" />
-                        <ui:Button Appearance="Transparent" Padding="6,3" Icon="{ui:SymbolIcon Eraser20}" ToolTip="Clear" Command="{Binding ClearOutputCommand}" />
+                        <ui:Button AutomationProperties.Name="Copy output" Appearance="Transparent" Padding="6,3" Icon="{ui:SymbolIcon Copy20}" ToolTip="Copy output" Command="{Binding CopyOutputCommand}" />
+                        <ui:Button AutomationProperties.Name="Clear output" Appearance="Transparent" Padding="6,3" Icon="{ui:SymbolIcon Eraser20}" ToolTip="Clear" Command="{Binding ClearOutputCommand}" />
                     </StackPanel>
                     <ProgressBar DockPanel.Dock="Left" IsIndeterminate="True" Width="60" Height="3" Margin="0,0,8,0"
                                  Visibility="{Binding IsRunning, Converter={StaticResource VisibleWhen}}" />
@@ -168,7 +168,7 @@
                         Visibility="{Binding Hint, Converter={StaticResource VisibleWhen}}">
                     <TextBlock Text="{Binding Hint}" TextWrapping="Wrap" />
                 </Border>
-                <TextBox x:Name="OutputBox" Text="{Binding Output, Mode=OneWay}" IsReadOnly="True" FontFamily="Cascadia Mono, Consolas" FontSize="12"
+                <TextBox AutomationProperties.Name="Command output" x:Name="OutputBox" Text="{Binding Output, Mode=OneWay}" IsReadOnly="True" FontFamily="Cascadia Mono, Consolas" FontSize="12"
                          TextWrapping="NoWrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
                          VerticalContentAlignment="Top" TextChanged="OutputBox_TextChanged"
                          ToolTip="Pick a site on the left, type a command (or click a suggestion) and press Run." />

@@ -16,7 +16,11 @@ namespace SshManager.App.ViewModels;
 /// <param name="SshPath">Other ssh program (--ssh), used by the screenshot demo; null = Windows OpenSSH.</param>
 public sealed record StartupOptions(string? ConfigPath, string SshDirectory, string? StatePath = null, string? SshPath = null);
 
-public sealed record NavItem(string Title, SymbolRegular Icon, object Page);
+public sealed record NavItem(string Title, SymbolRegular Icon, object Page)
+{
+    /// <summary>What screen readers say for this row.</summary>
+    public override string ToString() => Title;
+}
 
 /// <summary>Window-level state: navigation, save/undo, external changes, quick-connect palette.</summary>
 public sealed partial class ShellViewModel : ObservableObject, IDisposable

@@ -15,7 +15,7 @@
 
         <!-- ================= Host list ================= -->
         <DockPanel>
-            <ui:TextBox x:Name="SearchBox" DockPanel.Dock="Top" Margin="0,0,0,8"
+            <ui:TextBox AutomationProperties.Name="Search hosts" x:Name="SearchBox" DockPanel.Dock="Top" Margin="0,0,0,8"
                         PlaceholderText="Search hosts (Ctrl+F)" Icon="{ui:SymbolIcon Search24}"
                         ClearButtonEnabled="True"
                         Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" />
@@ -41,13 +41,13 @@
             <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
                 <ui:Button Appearance="Primary" Icon="{ui:SymbolIcon Add24}" Content="New host" Command="{Binding NewHostCommand}"
                            ToolTip="Ctrl+N" Margin="0,0,6,0" />
-                <ui:Button Icon="{ui:SymbolIcon Copy24}" Command="{Binding DuplicateHostCommand}" ToolTip="Duplicate (Ctrl+D)" Margin="0,0,6,0" />
-                <ui:Button Icon="{ui:SymbolIcon Delete24}" Command="{Binding DeleteHostCommand}" ToolTip="Delete (Del) — you can Undo" Margin="0,0,6,0" />
-                <ui:Button Icon="{ui:SymbolIcon ArrowImport24}" Command="{Binding ImportPuttyCommand}" ToolTip="Import PuTTY sessions" />
+                <ui:Button AutomationProperties.Name="Duplicate host" Icon="{ui:SymbolIcon Copy24}" Command="{Binding DuplicateHostCommand}" ToolTip="Duplicate (Ctrl+D)" Margin="0,0,6,0" />
+                <ui:Button AutomationProperties.Name="Delete host" Icon="{ui:SymbolIcon Delete24}" Command="{Binding DeleteHostCommand}" ToolTip="Delete (Del) — you can Undo" Margin="0,0,6,0" />
+                <ui:Button AutomationProperties.Name="Import PuTTY sessions" Icon="{ui:SymbolIcon ArrowImport24}" Command="{Binding ImportPuttyCommand}" ToolTip="Import PuTTY sessions" />
             </StackPanel>
 
             <Grid>
-                <ListBox x:Name="HostList" ItemsSource="{Binding HostsView}" SelectedItem="{Binding SelectedHost}"
+                <ListBox AutomationProperties.Name="Hosts" x:Name="HostList" ItemsSource="{Binding HostsView}" SelectedItem="{Binding SelectedHost}"
                          HorizontalContentAlignment="Stretch" BorderThickness="0" Background="Transparent"
                          VirtualizingPanel.IsVirtualizingWhenGrouping="True"
                          MouseDoubleClick="HostList_MouseDoubleClick" KeyDown="HostList_KeyDown">
@@ -124,7 +124,7 @@
                                          Fill="{DynamicResource AccentTextFillColorPrimaryBrush}" ToolTip="Unsaved changes"
                                          Visibility="{Binding IsModified, Converter={StaticResource VisibleWhen}}" />
 
-                                <ui:Button Grid.Column="3" Appearance="Transparent" Padding="4" ToolTip="Favourite"
+                                <ui:Button AutomationProperties.Name="Favourite" Grid.Column="3" Appearance="Transparent" Padding="4" ToolTip="Favourite"
                                            Visibility="{Binding CanConnect, Converter={StaticResource VisibleWhen}}"
                                            Command="{Binding Tag.ToggleFavoriteCommand, RelativeSource={RelativeSource AncestorType=Grid}}"
                                            CommandParameter="{Binding}">
@@ -184,7 +184,8 @@
                             <DockPanel>
                                 <UniformGrid DockPanel.Dock="Top" Rows="1" IsItemsHost="True" />
                                 <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
-                                    <ContentPresenter ContentSource="SelectedContent" Margin="0,2,0,0" />
+                                    <!-- WPF finds the tab's content by this name; without it screen readers see empty tabs. -->
+                                    <ContentPresenter x:Name="PART_SelectedContentHost" ContentSource="SelectedContent" Margin="0,2,0,0" />
                                 </Border>
                             </DockPanel>
                         </ControlTemplate>
@@ -211,34 +212,34 @@
 
                                     <StackPanel Grid.Column="0">
                                         <TextBlock Text="Host (alias)" Style="{StaticResource FieldLabel}" />
-                                        <ui:TextBox Text="{Binding Patterns}" PlaceholderText="alias — several separated by spaces" />
+                                        <ui:TextBox AutomationProperties.Name="Host (alias)" Text="{Binding Patterns}" PlaceholderText="alias — several separated by spaces" />
                                         <TextBlock Text="{Binding PatternsError}" Style="{StaticResource FieldError}"
                                                    Visibility="{Binding PatternsError, Converter={StaticResource VisibleWhen}}" />
 
                                         <TextBlock Text="HostName" Style="{StaticResource FieldLabel}" />
-                                        <ui:TextBox Text="{Binding HostName}" PlaceholderText="IP address or DNS name" />
+                                        <ui:TextBox AutomationProperties.Name="HostName" Text="{Binding HostName}" PlaceholderText="IP address or DNS name" />
 
                                         <TextBlock Text="User" Style="{StaticResource FieldLabel}" />
-                                        <ui:TextBox Text="{Binding User}" PlaceholderText="login name" />
+                                        <ui:TextBox AutomationProperties.Name="User" Text="{Binding User}" PlaceholderText="login name" />
 
                                         <TextBlock Text="Port" Style="{StaticResource FieldLabel}" />
-                                        <ui:TextBox Text="{Binding Port}" PlaceholderText="22" />
+                                        <ui:TextBox AutomationProperties.Name="Port" Text="{Binding Port}" PlaceholderText="22" />
                                         <TextBlock Text="{Binding PortError}" Style="{StaticResource FieldError}"
                                                    Visibility="{Binding PortError, Converter={StaticResource VisibleWhen}}" />
 
                                         <TextBlock Text="ProxyJump" Style="{StaticResource FieldLabel}" />
-                                        <ui:TextBox Text="{Binding ProxyJump}" PlaceholderText="bastion alias or user@host" />
+                                        <ui:TextBox AutomationProperties.Name="ProxyJump" Text="{Binding ProxyJump}" PlaceholderText="bastion alias or user@host" />
                                         <TextBlock Text="{Binding ProxyJumpWarning}" Style="{StaticResource FieldWarning}"
                                                    Visibility="{Binding ProxyJumpWarning, Converter={StaticResource VisibleWhen}}" />
                                     </StackPanel>
 
                                     <StackPanel Grid.Column="2">
                                         <TextBlock Text="Group" Style="{StaticResource FieldLabel}" />
-                                        <ComboBox IsEditable="True" Text="{Binding Group, UpdateSourceTrigger=Explicit}" svc:UserEditCombo.Enabled="True"
+                                        <ComboBox AutomationProperties.Name="Group" IsEditable="True" Text="{Binding Group, UpdateSourceTrigger=Explicit}" svc:UserEditCombo.Enabled="True"
                                                   ItemsSource="{Binding DataContext.Groups, RelativeSource={RelativeSource AncestorType=UserControl}}" />
 
                                         <TextBlock Text="Device type" Style="{StaticResource FieldLabel}" />
-                                        <ComboBox ItemsSource="{Binding DataContext.DeviceTypes, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                        <ComboBox AutomationProperties.Name="Device type" ItemsSource="{Binding DataContext.DeviceTypes, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                   SelectedItem="{Binding DataContext.SelectedHost.DeviceType, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                   ToolTip="Any = detected automatically the first time you fetch system details. Stored by SSH Manager, not in the ssh config." />
 
@@ -270,7 +271,7 @@
                                         </Border>
 
                                         <TextBlock Text="Start folder (Connect opens here)" Style="{StaticResource FieldLabel}" />
-                                        <ComboBox IsEditable="True" FontFamily="Cascadia Mono, Consolas"
+                                        <ComboBox AutomationProperties.Name="Start folder" IsEditable="True" FontFamily="Cascadia Mono, Consolas"
                                                   DataContext="{Binding DataContext.SelectedHost, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                   Text="{Binding StartFolder, UpdateSourceTrigger=Explicit}" ItemsSource="{Binding SiteFolders}" svc:UserEditCombo.Enabled="True"
                                                   ToolTip="Empty = the home folder. Saved by SSH Manager only (not in the ssh config, so scp/sftp and other tools are unaffected)." />
@@ -283,7 +284,7 @@
                                         </DockPanel>
 
                                         <TextBlock Text="Key (IdentityFile)" Style="{StaticResource FieldLabel}" />
-                                        <ComboBox IsEditable="True" Text="{Binding IdentityFile, UpdateSourceTrigger=Explicit}" svc:UserEditCombo.Enabled="True"
+                                        <ComboBox AutomationProperties.Name="Key (IdentityFile)" IsEditable="True" Text="{Binding IdentityFile, UpdateSourceTrigger=Explicit}" svc:UserEditCombo.Enabled="True"
                                                   ItemsSource="{Binding DataContext.KeyFiles, RelativeSource={RelativeSource AncestorType=UserControl}}" />
                                         <TextBlock Text="{Binding IdentityFileWarning}" Style="{StaticResource FieldWarning}"
                                                    Visibility="{Binding IdentityFileWarning, Converter={StaticResource VisibleWhen}}" />
@@ -300,7 +301,7 @@
                                             </Grid.ColumnDefinitions>
                                             <StackPanel>
                                                 <TextBlock Text="IdentitiesOnly" Style="{StaticResource FieldLabel}" />
-                                                <ComboBox IsEditable="True" Text="{Binding IdentitiesOnly}">
+                                                <ComboBox AutomationProperties.Name="IdentitiesOnly" IsEditable="True" Text="{Binding IdentitiesOnly}">
                                                     <ComboBoxItem Content="yes" /><ComboBoxItem Content="no" />
                                                 </ComboBox>
                                                 <TextBlock Text="{Binding IdentitiesOnlyError}" Style="{StaticResource FieldError}"
@@ -308,7 +309,7 @@
                                             </StackPanel>
                                             <StackPanel Grid.Column="2">
                                                 <TextBlock Text="ForwardAgent" Style="{StaticResource FieldLabel}" />
-                                                <ComboBox IsEditable="True" Text="{Binding ForwardAgent}">
+                                                <ComboBox AutomationProperties.Name="ForwardAgent" IsEditable="True" Text="{Binding ForwardAgent}">
                                                     <ComboBoxItem Content="yes" /><ComboBoxItem Content="no" />
                                                 </ComboBox>
                                                 <TextBlock Text="{Binding ForwardAgentError}" Style="{StaticResource FieldError}"
@@ -317,12 +318,12 @@
                                         </Grid>
 
                                         <TextBlock Text="ServerAliveInterval (seconds)" Style="{StaticResource FieldLabel}" />
-                                        <ui:TextBox Text="{Binding ServerAliveInterval}" PlaceholderText="e.g. 60 keeps idle sessions open" />
+                                        <ui:TextBox AutomationProperties.Name="ServerAliveInterval" Text="{Binding ServerAliveInterval}" PlaceholderText="e.g. 60 keeps idle sessions open" />
                                         <TextBlock Text="{Binding ServerAliveIntervalError}" Style="{StaticResource FieldError}"
                                                    Visibility="{Binding ServerAliveIntervalError, Converter={StaticResource VisibleWhen}}" />
 
                                         <TextBlock Text="LocalForward" Style="{StaticResource FieldLabel}" />
-                                        <ui:TextBox Text="{Binding LocalForward}" PlaceholderText="e.g. 3307 localhost:3306" />
+                                        <ui:TextBox AutomationProperties.Name="LocalForward" Text="{Binding LocalForward}" PlaceholderText="e.g. 3307 localhost:3306" />
                                     </StackPanel>
                                 </Grid>
 
@@ -352,7 +353,7 @@
                                            Text="One Host or Match block (comments above it allowed). Nothing else in the file changes." />
                             </StackPanel>
                             <Border Style="{StaticResource Card}" Padding="4">
-                                <avalon:TextEditor x:Name="RawEditor" FontFamily="Cascadia Mono, Consolas" FontSize="13"
+                                <avalon:TextEditor AutomationProperties.Name="Raw ssh config of this host" x:Name="RawEditor" FontFamily="Cascadia Mono, Consolas" FontSize="13"
                                                    ShowLineNumbers="True" Background="Transparent"
                                                    Foreground="{DynamicResource TextFillColorPrimaryBrush}"
                                                    HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" />
@@ -369,7 +370,7 @@
                                            Text="What ssh will really use for this alias, including unsaved edits and Host * defaults." />
                             </StackPanel>
                             <Border Style="{StaticResource Card}" Padding="4">
-                                <TextBox Text="{Binding EffectiveConfig, Mode=OneWay}" IsReadOnly="True" BorderThickness="0" Background="Transparent"
+                                <TextBox AutomationProperties.Name="Effective ssh settings" Text="{Binding EffectiveConfig, Mode=OneWay}" IsReadOnly="True" BorderThickness="0" Background="Transparent"
                                          FontFamily="Cascadia Mono, Consolas" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" />
                             </Border>
                         </DockPanel>
@@ -438,7 +439,7 @@
                                                         <TextBlock Grid.Row="1" Text="Architecture" Style="{StaticResource Hint}" Margin="0,2,16,2" />
                                                         <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Architecture}" Margin="0,2" />
                                                         <TextBlock Grid.Row="2" Text="IP addresses" Style="{StaticResource Hint}" Margin="0,2,16,2" />
-                                                        <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding IpAddresses, Mode=OneWay}" IsReadOnly="True"
+                                                        <TextBox AutomationProperties.Name="IP addresses" Grid.Row="2" Grid.Column="1" Text="{Binding IpAddresses, Mode=OneWay}" IsReadOnly="True"
                                                                  BorderThickness="0" Background="Transparent" Padding="0" Margin="0,2" TextWrapping="Wrap" />
                                                     </Grid>
                                                 </StackPanel>

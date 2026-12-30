@@ -19,6 +19,9 @@ public sealed class HostedSiteRow(HostItemViewModel host, SiteEntry site, bool i
     public SiteEntry Site { get; } = site;
     public bool InHostList { get; } = inHostList;
 
+    /// <summary>What screen readers say for this row.</summary>
+    public override string ToString() => $"{Name}, {Folder}";
+
     public string Server => Host.Alias;
     public string Name => Site.Name;
     public string Folder => Site.Folder;

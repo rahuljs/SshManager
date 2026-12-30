@@ -21,7 +21,7 @@
             <ui:Button DockPanel.Dock="Left" Icon="{ui:SymbolIcon ArrowClockwise24}" Content="Reload"
                        Command="{Binding ReloadCommand}" IsEnabled="{Binding HasFile}" Margin="0,0,12,0" />
             <TextBlock DockPanel.Dock="Left" Text="Lines" VerticalAlignment="Center" Margin="0,0,6,0" />
-            <ComboBox DockPanel.Dock="Left" ItemsSource="{Binding LineCounts}" SelectedItem="{Binding LineCount}" MinWidth="90" />
+            <ComboBox AutomationProperties.Name="Number of lines" DockPanel.Dock="Left" ItemsSource="{Binding LineCounts}" SelectedItem="{Binding LineCount}" MinWidth="90" />
             <TextBlock Text="{Binding LoadedText}" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="12,0,0,0" TextTrimming="CharacterEllipsis" />
         </DockPanel>
 
@@ -53,7 +53,7 @@
 
                 <!-- Log files -->
                 <Border Style="{StaticResource Card}" Padding="4">
-                    <ListBox ItemsSource="{Binding Files}" SelectedItem="{Binding SelectedFile}" Background="Transparent" BorderThickness="0"
+                    <ListBox AutomationProperties.Name="Log files" ItemsSource="{Binding Files}" SelectedItem="{Binding SelectedFile}" Background="Transparent" BorderThickness="0"
                              ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                         <ListBox.ItemTemplate>
                             <DataTemplate DataType="{x:Type core:LogFile}">
@@ -96,17 +96,17 @@
                             <ui:ToggleSwitch IsChecked="{Binding GroupedView}" />
                         </StackPanel>
                         <StackPanel Orientation="Horizontal">
-                            <CheckBox Style="{StaticResource LevelToggle}" IsChecked="{Binding ShowErrors}">
+                            <CheckBox AutomationProperties.Name="Show errors" Style="{StaticResource LevelToggle}" IsChecked="{Binding ShowErrors}">
                                 <StackPanel Orientation="Horizontal"><Ellipse Width="8" Height="8" Fill="#E5534B" Margin="0,0,5,0" /><TextBlock Text="Errors" /></StackPanel>
                             </CheckBox>
-                            <CheckBox Style="{StaticResource LevelToggle}" IsChecked="{Binding ShowWarnings}">
+                            <CheckBox AutomationProperties.Name="Show warnings" Style="{StaticResource LevelToggle}" IsChecked="{Binding ShowWarnings}">
                                 <StackPanel Orientation="Horizontal"><Ellipse Width="8" Height="8" Fill="#D29922" Margin="0,0,5,0" /><TextBlock Text="Warnings" /></StackPanel>
                             </CheckBox>
-                            <CheckBox Style="{StaticResource LevelToggle}" IsChecked="{Binding ShowNotices}">
+                            <CheckBox AutomationProperties.Name="Show notices" Style="{StaticResource LevelToggle}" IsChecked="{Binding ShowNotices}">
                                 <StackPanel Orientation="Horizontal"><Ellipse Width="8" Height="8" Fill="#3B8EEA" Margin="0,0,5,0" /><TextBlock Text="Notices" /></StackPanel>
                             </CheckBox>
                             <CheckBox Style="{StaticResource LevelToggle}" IsChecked="{Binding ShowOther}" Content="Other" />
-                            <ui:TextBox Text="{Binding Search, UpdateSourceTrigger=PropertyChanged, Delay=250}" PlaceholderText="Filter text…"
+                            <ui:TextBox AutomationProperties.Name="Filter text" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged, Delay=250}" PlaceholderText="Filter text…"
                                         Icon="{ui:SymbolIcon Search24}" MinWidth="200" />
                         </StackPanel>
                     </DockPanel>
@@ -128,7 +128,7 @@
                         <!-- Raw lines with highlighting -->
                         <Border Style="{StaticResource Card}" Padding="2"
                                 Visibility="{Binding GroupedView, Converter={StaticResource VisibleWhen}, ConverterParameter=invert}">
-                            <avalon:TextEditor x:Name="Viewer" IsReadOnly="True" FontFamily="Cascadia Mono, Consolas" FontSize="12.5"
+                            <avalon:TextEditor AutomationProperties.Name="Log contents" x:Name="Viewer" IsReadOnly="True" FontFamily="Cascadia Mono, Consolas" FontSize="12.5"
                                                ShowLineNumbers="True" WordWrap="False" Background="Transparent"
                                                Foreground="{DynamicResource TextFillColorPrimaryBrush}"
                                                HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" />

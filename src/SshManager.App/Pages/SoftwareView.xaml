@@ -140,9 +140,9 @@
                     <!-- All packages -->
                     <Expander Header="{Binding PackagesHeader}" Visibility="{Binding PackagesHeader, Converter={StaticResource VisibleWhen}}">
                         <DockPanel Margin="0,8,0,0">
-                            <ui:TextBox DockPanel.Dock="Top" Text="{Binding PackageSearch, UpdateSourceTrigger=PropertyChanged, Delay=200}"
+                            <ui:TextBox AutomationProperties.Name="Search packages" DockPanel.Dock="Top" Text="{Binding PackageSearch, UpdateSourceTrigger=PropertyChanged, Delay=200}"
                                         PlaceholderText="Search packages…" Icon="{ui:SymbolIcon Search24}" Margin="0,0,0,6" />
-                            <ListBox ItemsSource="{Binding Packages}" Height="320" FontFamily="Cascadia Mono, Consolas" FontSize="12"
+                            <ListBox AutomationProperties.Name="Packages" ItemsSource="{Binding Packages}" Height="320" FontFamily="Cascadia Mono, Consolas" FontSize="12"
                                      VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" />
                         </DockPanel>
                     </Expander>
