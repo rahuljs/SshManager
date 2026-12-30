@@ -1,0 +1,178 @@
+<UserControl x:Class="SshManager.App.Pages.CommandsView" x:Name="Root" xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:ui="using:SshManager.App.Controls" xmlns:vm="using:SshManager.App.ViewModels"
+    xmlns:core="using:SshManager.Core.Remote" xmlns:local="using:SshManager.App.Pages" xmlns:edit="using:AvaloniaEdit">
+    <UserControl.Styles>
+        <Style Selector="ListBoxItem">
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        </Style>
+    </UserControl.Styles>
+    <Grid Margin="0,8,0,0">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="230" />
+            <ColumnDefinition Width="12" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <DockPanel>
+            <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                <ui:Button Icon="GlobeSearch24" Content="Scan vhosts" Padding="10,4" Margin="0,0,6,4" Command="{Binding FindSitesCommand}"
+                    IsEnabled="{Binding IsFinding, Converter={StaticResource Invert}}"
+                    ToolTip.Tip="Read-only: reads cPanel, nginx, Apache and IIS sites and the usual web folders, then lets you pick paths to add or copy as new connections" />
+                <ui:Button Icon="FolderAdd24" Content="Add folder" Padding="10,4" Margin="0,0,0,4" Command="{Binding AddSiteCommand}" />
+            </WrapPanel>
+            <ProgressBar DockPanel.Dock="Top" IsIndeterminate="True" Height="3" Margin="0,0,0,6"
+                IsVisible="{Binding IsFinding, Converter={StaticResource VisibleWhen}}" />
+            <Border DockPanel.Dock="Top" Margin="0,0,0,8" Padding="10,8" CornerRadius="6"
+                Background="{DynamicResource SystemFillColorCriticalBackgroundBrush}"
+                IsVisible="{Binding Error, Converter={StaticResource VisibleWhen}}">
+                <TextBlock Text="{Binding Error}" TextWrapping="Wrap" />
+            </Border>
+            <Border Classes="Card" Padding="0">
+                <ListBox AutomationProperties.Name="Sites and folders" ItemsSource="{Binding Sites}" SelectedItem="{Binding SelectedSite}"
+                    BorderThickness="0" Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate DataType="vm:SiteItem">
+                            <DockPanel ToolTip.Tip="{Binding Folder}" Background="Transparent">
+                                <DockPanel.ContextMenu>
+                                    <ContextMenu>
+                                        <MenuItem Header="Copy as new connection…" ui:Row.Command="CopyAsConnectionCommand" />
+                                        <MenuItem Header="Use as start folder for Connect" ui:Row.Command="UseSiteAsStartFolderCommand" />
+                                        <Separator />
+                                        <MenuItem Header="Remove from list" ui:Row.Command="RemoveSiteCommand" />
+                                    </ContextMenu>
+                                </DockPanel.ContextMenu>
+                                <ui:Button AutomationProperties.Name="Remove from this list" x:Name="Remove" DockPanel.Dock="Right"
+                                    Appearance="Transparent" Padding="4" Icon="Dismiss16"
+                                    ToolTip.Tip="Remove from this list (nothing changes on the server)"
+                                    Command="{Binding $parent[UserControl].DataContext.RemoveSiteCommand}" CommandParameter="{Binding}">
+                                    <ui:Button.IsVisible>
+                                        <MultiBinding Converter="{StaticResource Rules}" ConverterParameter="False|0:True=True|1:True=False">
+                                            <Binding Path="$parent[ListBoxItem].IsPointerOver" />
+                                            <Binding Path="IsHome" />
+                                        </MultiBinding>
+                                    </ui:Button.IsVisible>
+                                </ui:Button>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding Folder}" FontSize="11" FontFamily="{StaticResource Mono}" Opacity="0.75"
+                                        TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding Detail}" FontSize="11" Opacity="0.6" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding Entry.AliasesText}" FontSize="11" Opacity="0.6" TextTrimming="CharacterEllipsis"
+                                        ToolTip.Tip="{Binding Entry.AliasesText}"
+                                        IsVisible="{Binding Entry.AliasesText, Converter={StaticResource VisibleWhen}}" />
+                                </StackPanel>
+                            </DockPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Border>
+        </DockPanel>
+        <Grid Grid.Column="2">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <StackPanel>
+                <DockPanel Margin="0,0,0,6">
+                    <ui:Button AutomationProperties.Name="Make Connect always open in this folder" DockPanel.Dock="Right" Icon="Pin20" Padding="8,4"
+                        Margin="6,0,0,0" Command="{Binding UseAsStartFolderCommand}" ToolTip.Tip="Make Connect always open in this folder" />
+                    <ui:Button DockPanel.Dock="Right" Icon="WindowConsole20" Content="Shell here" Padding="10,4" Margin="6,0,0,0"
+                        Command="{Binding OpenShellHereCommand}" ToolTip.Tip="Open a terminal logged in to this folder" />
+                    <TextBlock Text="Folder" VerticalAlignment="Center" Margin="0,0,8,0" />
+                    <ui:TextBox AutomationProperties.Name="Folder" Text="{Binding Folder, UpdateSourceTrigger=PropertyChanged}"
+                        FontFamily="{StaticResource Mono}" Watermark="home folder (~)" />
+                </DockPanel>
+                <TextBox AutomationProperties.Name="Command" x:Name="CommandBox" Text="{Binding CommandText, UpdateSourceTrigger=PropertyChanged}"
+                    AcceptsReturn="True" FontFamily="{StaticResource Mono}" MinHeight="56" MaxHeight="160" TextWrapping="Wrap"
+                    ScrollViewer.VerticalScrollBarVisibility="Auto" ToolTip.Tip="Ctrl+Enter runs. Several lines run as one script." />
+                <WrapPanel Margin="0,8,0,0">
+                    <ui:Button Appearance="Primary" Icon="Play24" Content="Run" Margin="0,0,6,4" Command="{Binding RunCommand}"
+                        ToolTip.Tip="Run here and show the output (Ctrl+Enter). Non-interactive: no password prompts." />
+                    <ui:Button Icon="WindowConsole20" Content="Run in terminal" Margin="0,0,6,4" Command="{Binding RunInTerminalCommand}"
+                        ToolTip.Tip="For commands that ask questions: sudo, confirmations, editors, tail -f" />
+                    <ui:Button Icon="Stop24" Content="Stop" Margin="0,0,6,4" Command="{Binding StopCommand}"
+                        IsVisible="{Binding IsRunning, Converter={StaticResource VisibleWhen}}" />
+                    <ui:Button Icon="Save24" Content="Save…" Margin="0,0,6,4" Command="{Binding SaveCommand}" />
+                </WrapPanel>
+            </StackPanel>
+            <ItemsControl AutomationProperties.Name="Suggested commands" Grid.Row="1" ItemsSource="{Binding Suggestions}" Margin="0,4,0,4">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="core:CommandSuggestion">
+                        <ui:Button Content="{Binding Label}" Padding="8,2" Margin="0,0,6,6" FontSize="12" Appearance="Secondary"
+                            ToolTip.Tip="{Binding Command}" Command="{Binding $parent[UserControl].DataContext.UseSuggestionCommand}"
+                            CommandParameter="{Binding}" />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Border Grid.Row="2" Classes="Card" Padding="0" Margin="0,0,0,8" MaxHeight="190"
+                IsVisible="{Binding Saved.Count, Converter={StaticResource VisibleWhen}}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <ItemsControl AutomationProperties.Name="Saved commands" ItemsSource="{Binding Saved}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="core:SavedCommand">
+                                <Border Padding="12,5" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
+                                    <DockPanel>
+                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                            <ui:Button AutomationProperties.Name="Run saved command" Appearance="Transparent" Padding="6,3"
+                                                Icon="Play20" ToolTip.Tip="Run" Command="{Binding $parent[UserControl].DataContext.RunSavedCommand}"
+                                                CommandParameter="{Binding}" />
+                                            <ui:Button AutomationProperties.Name="Put in the command box to edit" Appearance="Transparent"
+                                                Padding="6,3" Icon="Edit20" ToolTip.Tip="Put in the command box to edit"
+                                                Command="{Binding $parent[UserControl].DataContext.LoadSavedCommand}" CommandParameter="{Binding}" />
+                                            <ui:Button AutomationProperties.Name="Delete saved command" Appearance="Transparent" Padding="6,3"
+                                                Icon="Delete20" ToolTip.Tip="Delete"
+                                                Command="{Binding $parent[UserControl].DataContext.DeleteSavedCommand}" CommandParameter="{Binding}" />
+                                        </StackPanel>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock>
+                                                <Run Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold" />
+                                                <Run x:Name="Tags" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}">
+                                                    <Run.Text>
+                                                        <MultiBinding Mode="OneWay" Converter="{StaticResource Rules}"
+                                                            ConverterParameter="|0:True=  terminal">
+                                                            <Binding Path="InTerminal" />
+                                                        </MultiBinding>
+                                                    </Run.Text>
+                                                </Run>
+                                            </TextBlock>
+                                            <TextBlock Text="{Binding Command}" FontFamily="{StaticResource Mono}" FontSize="11" Opacity="0.75"
+                                                TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </Border>
+            <DockPanel Grid.Row="3">
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                        <ui:Button AutomationProperties.Name="Copy output" Appearance="Transparent" Padding="6,3" Icon="Copy20"
+                            ToolTip.Tip="Copy output" Command="{Binding CopyOutputCommand}" />
+                        <ui:Button AutomationProperties.Name="Clear output" Appearance="Transparent" Padding="6,3" Icon="Eraser20" ToolTip.Tip="Clear"
+                            Command="{Binding ClearOutputCommand}" />
+                    </StackPanel>
+                    <ProgressBar DockPanel.Dock="Left" IsIndeterminate="True" Width="60" Height="3" Margin="0,0,8,0"
+                        IsVisible="{Binding IsRunning, Converter={StaticResource VisibleWhen}}" />
+                    <TextBlock x:Name="StatusText" Text="{Binding Status}" VerticalAlignment="Center" FontWeight="SemiBold" />
+                </DockPanel>
+                <Border DockPanel.Dock="Top" Margin="0,0,0,6" Padding="10,6" CornerRadius="6"
+                    Background="{DynamicResource SystemFillColorCautionBackgroundBrush}"
+                    IsVisible="{Binding Hint, Converter={StaticResource VisibleWhen}}">
+                    <TextBlock Text="{Binding Hint}" TextWrapping="Wrap" />
+                </Border>
+                <TextBox AutomationProperties.Name="Command output" x:Name="OutputBox" Text="{Binding Output, Mode=OneWay}" IsReadOnly="True"
+                    FontFamily="{StaticResource Mono}" FontSize="12" TextWrapping="NoWrap" ScrollViewer.VerticalScrollBarVisibility="Auto"
+                    ScrollViewer.HorizontalScrollBarVisibility="Auto" VerticalContentAlignment="Top" TextChanged="OutputBox_TextChanged"
+                    ToolTip.Tip="Pick a site on the left, type a command (or click a suggestion) and press Run." />
+            </DockPanel>
+        </Grid>
+    </Grid>
+</UserControl>

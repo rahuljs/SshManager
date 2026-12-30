@@ -1,0 +1,174 @@
+<UserControl x:Class="SshManager.App.Pages.SitesPage" x:Name="Root" xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:ui="using:SshManager.App.Controls" xmlns:vm="using:SshManager.App.ViewModels"
+    xmlns:core="using:SshManager.Core.Remote" xmlns:local="using:SshManager.App.Pages" xmlns:edit="using:AvaloniaEdit">
+    <UserControl.Styles>
+        <Style Selector="ListBoxItem">
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        </Style>
+    </UserControl.Styles>
+    <DockPanel>
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+            <ComboBox DockPanel.Dock="Left" Width="190" ItemsSource="{Binding Servers}" SelectedItem="{Binding Server}" Margin="0,0,8,0"
+                ToolTip.Tip="Show and scan one server, or all of them" />
+            <ui:Button DockPanel.Dock="Left" Appearance="Primary" Icon="GlobeSearch24" Content="Scan" Margin="0,0,8,0" Command="{Binding ScanCommand}"
+                ToolTip.Tip="Read-only: reads cPanel, nginx, Apache and IIS sites and the usual web folders on the chosen server(s)" />
+            <ui:TextBox DockPanel.Dock="Left" Width="240" Watermark="Search sites, domains, folders" Icon="Search24"
+                Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,10,0" />
+            <TextBlock DockPanel.Dock="Right" Text="{Binding ScanStatus}" Classes="Hint" VerticalAlignment="Center" Margin="10,0,0,0" />
+            <TextBlock Text="{Binding Summary}" Classes="Hint" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+        </DockPanel>
+        <ProgressBar DockPanel.Dock="Top" IsIndeterminate="True" Height="3" Margin="0,0,0,8"
+            IsVisible="{Binding IsScanning, Converter={StaticResource VisibleWhen}}" />
+        <Border DockPanel.Dock="Top" Margin="0,0,0,8" Padding="14,10" CornerRadius="8"
+            Background="{DynamicResource SystemFillColorCriticalBackgroundBrush}" IsVisible="{Binding Error, Converter={StaticResource VisibleWhen}}">
+            <TextBlock Text="{Binding Error}" TextWrapping="Wrap" />
+        </Border>
+        <Grid>
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center"
+                IsVisible="{Binding HasRows, Converter={StaticResource VisibleWhen}, ConverterParameter=invert}">
+                <ui:SymbolIcon Symbol="Globe24" FontSize="40" HorizontalAlignment="Center" Opacity="0.6" />
+                <TextBlock Text="No sites yet" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,8,0,4" />
+                <TextBlock Classes="Hint" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="480"
+                    Text="Press Scan to list the websites hosted on your servers (cPanel, nginx, Apache, IIS). Then open a shell in a site's folder, browse its files, make it a saved connection or open it in VS Code." />
+            </StackPanel>
+            <Grid IsVisible="{Binding HasRows, Converter={StaticResource VisibleWhen}}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="400" MinWidth="260" />
+                    <ColumnDefinition Width="8" />
+                    <ColumnDefinition Width="*" MinWidth="300" />
+                </Grid.ColumnDefinitions>
+                <Border Classes="Card" Padding="0">
+                    <ui:ViewList BorderThickness="0" Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                        View="{Binding RowsView}" Selected="{Binding SelectedRow}">
+                        <ui:ViewList.DataTemplates>
+                            <DataTemplate DataType="vm:HostedSiteRow">
+                                <DockPanel Background="Transparent" ToolTip.Tip="{Binding Folder}">
+                                    <DockPanel.ContextMenu>
+                                        <ContextMenu>
+                                            <MenuItem Header="Open shell in this folder" ui:Row.Command="ShellHereCommand" />
+                                            <MenuItem Header="New connection for this site…" ui:Row.Command="NewConnectionCommand" />
+                                            <MenuItem Header="Open in VS Code" ui:Row.Command="OpenInVsCodeCommand" />
+                                            <MenuItem Header="Open website" ui:Row.Command="OpenWebsiteCommand" />
+                                            <Separator />
+                                            <MenuItem Header="Add to the host's Commands tab" ui:Row.Command="AddToHostCommand" />
+                                            <MenuItem Header="Use as start folder for Connect" ui:Row.Command="UseAsStartFolderCommand" />
+                                            <MenuItem Header="Copy path" ui:Row.Command="CopyPathCommand" />
+                                        </ContextMenu>
+                                    </DockPanel.ContextMenu>
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <ui:Button Appearance="Transparent" Padding="5" Icon="WindowConsole20" ToolTip.Tip="Open shell in this folder"
+                                            Command="{Binding $parent[UserControl].DataContext.ShellHereCommand}" CommandParameter="{Binding}" />
+                                        <ui:Button Appearance="Transparent" Padding="5" Icon="AddCircle20"
+                                            ToolTip.Tip="New connection for this site (saved ssh host)"
+                                            Command="{Binding $parent[UserControl].DataContext.NewConnectionCommand}" CommandParameter="{Binding}" />
+                                        <ui:Button x:Name="Web" Appearance="Transparent" Padding="5" Icon="Globe20" ToolTip.Tip="Open website"
+                                            Command="{Binding $parent[UserControl].DataContext.OpenWebsiteCommand}" CommandParameter="{Binding}" IsVisible="{Binding IsWebsite}" />
+                                    </StackPanel>
+                                    <StackPanel Margin="0,2">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                            <ui:SymbolIcon x:Name="Pinned" Symbol="Pin16" FontSize="11" Margin="6,0,0,0" Opacity="0.6"
+                                                ToolTip.Tip="In this host's Commands tab" IsVisible="{Binding InHostList}" />
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding Folder}" FontSize="11" FontFamily="{StaticResource Mono}" Opacity="0.75"
+                                            TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Detail}" FontSize="11" Opacity="0.6" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding AliasesText}" FontSize="11" Opacity="0.6" TextTrimming="CharacterEllipsis"
+                                            ToolTip.Tip="{Binding AliasesText}"
+                                            IsVisible="{Binding AliasesText, Converter={StaticResource VisibleWhen}}" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </DataTemplate>
+                        </ui:ViewList.DataTemplates>
+                    </ui:ViewList>
+                </Border>
+                <GridSplitter Grid.Column="1" ResizeDirection="Columns" Width="8" HorizontalAlignment="Stretch" Background="Transparent" />
+                <Grid Grid.Column="2" DataContext="{Binding Browser}">
+                    <TextBlock Classes="Hint" HorizontalAlignment="Center" VerticalAlignment="Center" Text="Pick a site to browse its files."
+                        IsVisible="{Binding HasFolder, Converter={StaticResource VisibleWhen}, ConverterParameter=invert}" />
+                    <DockPanel IsVisible="{Binding HasFolder, Converter={StaticResource VisibleWhen}}">
+                        <TextBlock DockPanel.Dock="Top" Text="{Binding Host.Alias}" FontWeight="SemiBold" FontSize="15" Margin="0,0,0,6" />
+                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+                            <ui:Button DockPanel.Dock="Left" Icon="ArrowUp20" Padding="8,5" Margin="0,0,6,0" Command="{Binding UpCommand}"
+                                ToolTip.Tip="Up one folder" />
+                            <ui:Button DockPanel.Dock="Right" Icon="ArrowClockwise20" Padding="8,5" Margin="6,0,0,0" Command="{Binding RefreshCommand}"
+                                ToolTip.Tip="Refresh" />
+                            <ui:TextBox x:Name="PathBox" Text="{Binding PathText, UpdateSourceTrigger=PropertyChanged}"
+                                FontFamily="{StaticResource Mono}" KeyDown="PathBox_KeyDown" ToolTip.Tip="Type a folder and press Enter" />
+                        </DockPanel>
+                        <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+                            <ui:Button Icon="WindowConsole20" Content="Shell here" Padding="10,4" Margin="0,0,6,4" Command="{Binding ShellHereCommand}"
+                                ToolTip.Tip="Open a terminal logged in to this folder" />
+                            <ui:Button Icon="AddCircle20" Content="New connection here" Padding="10,4" Margin="0,0,6,4"
+                                Command="{Binding NewConnectionHereCommand}"
+                                ToolTip.Tip="A saved ssh host that logs in like this server and opens in this folder" />
+                            <ui:Button Icon="Code20" Content="VS Code" Padding="10,4" Margin="0,0,6,4" Command="{Binding VsCodeHereCommand}"
+                                ToolTip.Tip="Open this folder in VS Code (Remote - SSH)" />
+                            <ui:Button Icon="Copy20" Content="Copy path" Padding="10,4" Margin="0,0,6,4" Command="{Binding CopyPathCommand}"
+                                ToolTip.Tip="Copies the selected item's path, or this folder's" />
+                        </WrapPanel>
+                        <DockPanel DockPanel.Dock="Bottom" Margin="2,6,0,0">
+                            <ProgressBar DockPanel.Dock="Left" IsIndeterminate="True" Width="60" Height="3" Margin="0,0,8,0"
+                                IsVisible="{Binding IsLoading, Converter={StaticResource VisibleWhen}}" />
+                            <TextBlock Text="{Binding Status}" Classes="Hint" />
+                        </DockPanel>
+                        <Border DockPanel.Dock="Top" Margin="0,0,0,6" Padding="10,8" CornerRadius="6"
+                            Background="{DynamicResource SystemFillColorCriticalBackgroundBrush}"
+                            IsVisible="{Binding Error, Converter={StaticResource VisibleWhen}}">
+                            <TextBlock Text="{Binding Error}" TextWrapping="Wrap" />
+                        </Border>
+                        <Border Classes="Card" Padding="0">
+                            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                                <DockPanel MinWidth="650">
+                                    <Border DockPanel.Dock="Top" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                                        Padding="12,6">
+                                        <Grid ColumnDefinitions="300,80,130,100">
+                                            <TextBlock Text="Name" Grid.Column="0" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                            <TextBlock Text="Size" Grid.Column="1" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                            <TextBlock Text="Modified" Grid.Column="2" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                            <TextBlock Text="Owner" Grid.Column="3" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                        </Grid>
+                                    </Border>
+                                    <ListBox ItemsSource="{Binding Entries}" SelectedItem="{Binding SelectedEntry}" BorderThickness="0"
+                                        Background="Transparent" DoubleTapped="Entries_DoubleTapped" KeyDown="Entries_KeyDown"
+                                        ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate DataType="core:RemoteFileEntry">
+                                                <Grid ColumnDefinitions="300,80,130,100">
+                                                    <StackPanel Orientation="Horizontal" ToolTip.Tip="{Binding Kind}">
+                                                        <ui:SymbolIcon FontSize="16" Margin="0,0,8,0">
+                                                            <ui:SymbolIcon.Symbol>
+                                                                <MultiBinding Converter="{StaticResource Rules}"
+                                                                    ConverterParameter="Document20|0:True=Folder20">
+                                                                    <Binding Path="IsFolder" />
+                                                                </MultiBinding>
+                                                            </ui:SymbolIcon.Symbol>
+                                                            <ui:SymbolIcon.Foreground>
+                                                                <MultiBinding Converter="{StaticResource Rules}" ConverterParameter="|0:True=#D29922">
+                                                                    <Binding Path="IsFolder" />
+                                                                </MultiBinding>
+                                                            </ui:SymbolIcon.Foreground>
+                                                            <ui:SymbolIcon.Opacity>
+                                                                <MultiBinding Converter="{StaticResource Rules}" ConverterParameter="0.75|0:True=1">
+                                                                    <Binding Path="IsFolder" />
+                                                                </MultiBinding>
+                                                            </ui:SymbolIcon.Opacity>
+                                                        </ui:SymbolIcon>
+                                                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" MaxWidth="276" />
+                                                    </StackPanel>
+                                                    <TextBlock Text="{Binding SizeText}" TextTrimming="CharacterEllipsis" Grid.Column="1" />
+                                                    <TextBlock Text="{Binding Modified}" TextTrimming="CharacterEllipsis" Grid.Column="2" />
+                                                    <TextBlock Text="{Binding Owner}" TextTrimming="CharacterEllipsis" Grid.Column="3" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                </DockPanel>
+                            </ScrollViewer>
+                        </Border>
+                    </DockPanel>
+                </Grid>
+            </Grid>
+        </Grid>
+    </DockPanel>
+</UserControl>

@@ -1,0 +1,16 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:ui="using:SshManager.App.Controls" x:Class="SshManager.App.Dialogs.AddTunnelView" Width="460">
+    <StackPanel>
+        <TextBlock Text="Through host" Margin="0,0,0,4"/>
+        <ComboBox ItemsSource="{Binding Hosts}" SelectedItem="{Binding Host}"/>
+
+        <TextBlock Text="Name (optional)" Margin="0,12,0,4"/>
+        <ui:TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Watermark="e.g. Web server MySQL"/>
+
+        <TextBlock Text="Local forwards — one per line" Margin="0,12,0,4"/>
+        <TextBox Text="{Binding LocalForwards, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" MinHeight="70" FontFamily="{StaticResource Mono}"/>
+        <TextBlock Margin="0,3,0,0" Text="local-port  remote-host:remote-port — e.g. 3307 localhost:3306 makes the server's MySQL reachable at localhost:3307." Classes="Hint"/>
+
+        <TextBlock Text="SOCKS proxy port (optional)" Margin="0,12,0,4"/>
+        <ui:TextBox Text="{Binding DynamicPort, UpdateSourceTrigger=PropertyChanged}" Watermark="e.g. 1080"/>
+    </StackPanel>
+</UserControl>

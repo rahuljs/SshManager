@@ -32,6 +32,11 @@ public static class ReleaseCheck
     public static bool IsNewer(Version latest, Version current)
         => latest > new Version(current.Major, current.Minor, Math.Max(0, current.Build));
 
+    /// <summary>The release file this system installs: the setup on Windows, the .deb on Linux.</summary>
+    public static bool IsInstaller(string name, bool windows) => windows
+        ? name.StartsWith("SshManager-Setup", StringComparison.OrdinalIgnoreCase) && name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
+        : name.EndsWith("_amd64.deb", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>Parses the GitHub "latest release" JSON. Drafts and pre-releases are ignored.</summary>
     public static ReleaseInfo? Parse(string json)
     {
@@ -51,7 +56,7 @@ public static class ReleaseCheck
             foreach (var a in assets.EnumerateArray())
             {
                 var name = a.TryGetProperty("name", out var n) ? n.GetString() ?? "" : "";
-                if (name.StartsWith("SshManager-Setup", StringComparison.OrdinalIgnoreCase) && name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+                if (IsInstaller(name, OperatingSystem.IsWindows()))
                 {
                     setup = a.TryGetProperty("browser_download_url", out var u) ? u.GetString() : null;
                     break;

@@ -14,7 +14,7 @@ public sealed class SshConfigDocument
     public List<ConfigBlock> Blocks { get; } = new();
 
     /// <summary>Line ending used for new lines: the file's own style, or CRLF for a new file.</summary>
-    public string NewLine { get; private set; } = "\r\n";
+    public string NewLine { get; private set; } = Tools.Platform.NewLine;
     public bool HasBom { get; private set; }
 
     public IEnumerable<ConfigLine> AllLines => Preamble.Concat(Blocks.SelectMany(b => b.AllLines));

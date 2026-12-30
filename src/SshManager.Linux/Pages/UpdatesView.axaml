@@ -1,0 +1,72 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:ui="using:SshManager.App.Controls" xmlns:core="using:SshManager.Core.Remote" x:Class="SshManager.App.Pages.UpdatesView" x:Name="Root">
+    <DockPanel Margin="0,8,0,0">
+        <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+            <ui:Button Appearance="Secondary" Icon="ArrowSync24" Content="Check for updates" Command="{Binding CheckCommand}" IsEnabled="{Binding IsBusy, Converter={StaticResource Invert}}" Margin="0,0,6,4" ToolTip.Tip="Read-only: lists pending updates from the server's package cache. Installs nothing."/>
+            <ui:Button Appearance="Primary" Icon="ArrowDownload24" Content="Update all" Command="{Binding UpdateAllCommand}" Margin="0,0,6,4" IsVisible="{Binding CanInstall, Converter={StaticResource VisibleWhen}}" ToolTip.Tip="Opens a terminal that runs the upgrade; the package manager asks you to confirm"/>
+            <ui:Button Icon="ShieldCheckmark24" Content="Security only" Command="{Binding UpdateSecurityCommand}" Margin="0,0,6,4" IsVisible="{Binding CanSecurityOnly, Converter={StaticResource VisibleWhen}}"/>
+            <ui:Button Icon="CloudArrowDown24" Content="Refresh list" Command="{Binding RefreshListCommand}" Margin="0,0,6,4" IsVisible="{Binding CanRefreshList, Converter={StaticResource VisibleWhen}}" ToolTip.Tip="Download the latest package lists (apt update / dnf makecache) so the count is current. Installs nothing."/>
+            <TextBlock Text="{Binding Summary}" VerticalAlignment="Center" Margin="6,0,0,4" Classes="Hint"/>
+        </WrapPanel>
+
+        <ProgressBar DockPanel.Dock="Top" IsIndeterminate="True" Height="3" Margin="0,0,0,8" IsVisible="{Binding IsBusy, Converter={StaticResource VisibleWhen}}"/>
+
+        <Border DockPanel.Dock="Top" Margin="0,0,0,8" Padding="14,10" CornerRadius="8" Background="{DynamicResource SystemFillColorCriticalBackgroundBrush}" IsVisible="{Binding Error, Converter={StaticResource VisibleWhen}}">
+            <TextBlock Text="{Binding Error}" TextWrapping="Wrap"/>
+        </Border>
+
+        <Border DockPanel.Dock="Top" Margin="0,0,0,8" Padding="14,10" CornerRadius="8" Background="{DynamicResource SystemFillColorCautionBackgroundBrush}" IsVisible="{Binding RebootRequired, Converter={StaticResource VisibleWhen}}">
+            <DockPanel>
+                <ui:Button DockPanel.Dock="Right" Content="Reboot…" Icon="ArrowRepeatAll24" Command="{Binding RebootCommand}" IsVisible="{Binding CanReboot, Converter={StaticResource VisibleWhen}}"/>
+                <ui:SymbolIcon Symbol="Warning24" Margin="0,0,8,0"/>
+                <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Text="A reboot is required to finish earlier updates (for example a new kernel or system library)."/>
+            </DockPanel>
+        </Border>
+
+        <Border DockPanel.Dock="Top" Margin="0,0,0,8" Padding="14,10" CornerRadius="8" Background="{DynamicResource SystemFillColorAttentionBackgroundBrush}" IsVisible="{Binding Problem, Converter={StaticResource VisibleWhen}}">
+            <TextBlock Text="{Binding Problem}" TextWrapping="Wrap"/>
+        </Border>
+
+        <TextBlock DockPanel.Dock="Top" Text="{Binding Note}" TextWrapping="Wrap" Margin="2,0,0,8" Classes="Hint" IsVisible="{Binding Note, Converter={StaticResource VisibleWhen}}"/>
+
+        <Grid>
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding HasResults, Converter={StaticResource VisibleWhen}, ConverterParameter=invert}">
+                <ui:SymbolIcon Symbol="ArrowSync24" FontSize="40" HorizontalAlignment="Center" Opacity="0.6"/>
+                <TextBlock Text="Updates not checked" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,8,0,4"/>
+                <TextBlock HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="480" Text="Check lists pending OS package updates (security first) without changing anything. Update buttons open a terminal: you type your sudo password and confirm the package list there — nothing installs silently." Classes="Hint"/>
+            </StackPanel>
+
+            <Border Padding="0" Classes="Card" IsVisible="{Binding HasResults, Converter={StaticResource VisibleWhen}}">
+                <Grid>
+                    <TextBlock Text="{Binding EmptyText}" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="14" Classes="Hint" IsVisible="{Binding Updates.Count, Converter={StaticResource VisibleWhen}, ConverterParameter=invert}"/>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <ItemsControl ItemsSource="{Binding Updates}" Margin="0,0,0,6" Grid.IsSharedSizeScope="True">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="core:PendingUpdate">
+                                    <Border Padding="14,7" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition SharedSizeGroup="Badge" Width="Auto" MinWidth="78"/>
+                                                <ColumnDefinition SharedSizeGroup="Name" Width="Auto" MinWidth="180"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition SharedSizeGroup="Source" Width="Auto" MinWidth="120"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <Border x:Name="Badge" HorizontalAlignment="Left" VerticalAlignment="Center" Padding="7,1" CornerRadius="4" Margin="0,0,10,0">
+                                                <TextBlock x:Name="BadgeText" FontSize="11"><TextBlock.Text><MultiBinding Converter="{StaticResource Rules}" ConverterParameter="Update|0:True=Security"><Binding Path="Security"/></MultiBinding></TextBlock.Text><TextBlock.FontWeight><MultiBinding Converter="{StaticResource Rules}" ConverterParameter="Normal|0:True=SemiBold"><Binding Path="Security"/></MultiBinding></TextBlock.FontWeight></TextBlock>
+                                            <Border.Background><MultiBinding Converter="{StaticResource Rules}" ConverterParameter="$ControlFillColorTertiaryBrush|0:True=$SystemFillColorCriticalBackgroundBrush"><Binding Path="Security"/></MultiBinding></Border.Background></Border>
+                                            <TextBlock Grid.Column="1" Text="{Binding Name}" FontWeight="SemiBold" FontFamily="{StaticResource Mono}" VerticalAlignment="Center" Margin="0,0,12,0" TextTrimming="CharacterEllipsis" MaxWidth="360" ToolTip.Tip="{Binding Name}"/>
+                                            <TextBlock Grid.Column="2" Text="{Binding VersionText}" FontFamily="{StaticResource Mono}" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding VersionText}"/>
+                                            <TextBlock Grid.Column="3" Text="{Binding Source}" VerticalAlignment="Center" Margin="10,0" TextTrimming="CharacterEllipsis" MaxWidth="200" Classes="Hint"/>
+                                            <ui:Button Grid.Column="4" Content="Update" Appearance="Transparent" Padding="8,4" Command="{Binding $parent[UserControl].DataContext.UpdatePackageCommand}" CommandParameter="{Binding}" IsVisible="{Binding $parent[UserControl].DataContext.CanInstall, Converter={StaticResource VisibleWhen}}"/>
+                                        </Grid>
+                                    </Border>
+                                    
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+        </Grid>
+    </DockPanel>
+</UserControl>

@@ -8,6 +8,7 @@ using SshManager.App.Dialogs;
 using SshManager.App.Services;
 using SshManager.Core.Config;
 using SshManager.Core.Keys;
+using SshManager.Core.Tools;
 
 namespace SshManager.App.ViewModels;
 
@@ -205,7 +206,7 @@ public sealed partial class KeysViewModel : ObservableObject
         if (key is null) return;
         if (!_dialogs.Confirm("Fix key permissions",
                 $"Remove access for {string.Join(", ", key.Info.PermissionProblems)} so only you can read {key.Name}?\n\n" +
-                "This is what Windows OpenSSH requires for private keys.", "Fix permissions")) return;
+                $"This is what {Platform.OpenSsh} requires for private keys.", "Fix permissions")) return;
 
         try
         {
@@ -227,7 +228,8 @@ public sealed partial class KeysViewModel : ObservableObject
         if (puttygen is null)
         {
             _dialogs.Info("PuTTYgen not found",
-                "Converting .ppk keys needs puttygen.exe (part of PuTTY). Install PuTTY or put puttygen.exe on your PATH, then try again.\n\n" +
+                "Converting .ppk keys needs PuTTYgen. " + (Platform.IsWindows
+                    ? "Install PuTTY or put puttygen.exe on your PATH, then try again.\n\n" : "Install the putty-tools package, then try again.\n\n") +
                 "Alternatively: open the key in PuTTYgen → Conversions → Export OpenSSH key.");
             return;
         }
@@ -243,20 +245,16 @@ public sealed partial class KeysViewModel : ObservableObject
         if (key is null) return;
         var used = key.UsedBy.Count == 0 ? "No host uses it." : $"Used by: {string.Join(", ", key.UsedBy)} — they will stop working.";
         if (!_dialogs.Confirm("Delete key",
-                $"Move {key.Name}{(key.Info.HasPublic ? " and its .pub" : "")} to the Recycle Bin?\n\n{used}\n\nYou can restore it from the Recycle Bin.",
-                "Move to Recycle Bin", danger: true)) return;
+                $"Move {key.Name}{(key.Info.HasPublic ? " and its .pub" : "")} to the {Platform.Trash}?\n\n{used}\n\nYou can restore it from the {Platform.Trash}.",
+                $"Move to {Platform.Trash}", danger: true)) return;
 
-        if (RecycleBin.Send([key.Info.PrivatePath, key.Info.PublicPath])) _toast.Success($"{key.Name} moved to the Recycle Bin.");
+        if (RecycleBin.Send([key.Info.PrivatePath, key.Info.PublicPath])) _toast.Success($"{key.Name} moved to the {Platform.Trash}.");
         else _toast.Error($"Could not delete {key.Name}.");
         await RefreshAsync();
     }
 
     [RelayCommand]
-    private void OpenFolder()
-    {
-        if (Directory.Exists(_session.SshDirectory))
-            Process.Start(new ProcessStartInfo("explorer.exe", $"\"{_session.SshDirectory}\"") { UseShellExecute = true });
-    }
+    private void OpenFolder() => Platform.OpenFolder(_session.SshDirectory);
 }
 
 public sealed partial class GenerateKeyModel(IReadOnlyList<string> hosts, string defaultComment) : ObservableObject

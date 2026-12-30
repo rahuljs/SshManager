@@ -33,7 +33,8 @@ public class ReleaseCheckTests
           "body": "## What's changed",
           "assets": [
             { "name": "SshManager-1.1.0-portable-win-x64.zip", "browser_download_url": "https://github.com/rahuljs/SshManager/releases/download/v1.1.0/SshManager-1.1.0-portable-win-x64.zip" },
-            { "name": "SshManager-Setup-1.1.0.exe", "browser_download_url": "https://github.com/rahuljs/SshManager/releases/download/v1.1.0/SshManager-Setup-1.1.0.exe" }
+            { "name": "SshManager-Setup-1.1.0.exe", "browser_download_url": "https://github.com/rahuljs/SshManager/releases/download/v1.1.0/SshManager-Setup-1.1.0.exe" },
+            { "name": "sshmanager_1.1.0_amd64.deb", "browser_download_url": "https://github.com/rahuljs/SshManager/releases/download/v1.1.0/sshmanager_1.1.0_amd64.deb" }
           ]
         }
         """;
@@ -44,7 +45,7 @@ public class ReleaseCheckTests
         var r = ReleaseCheck.Parse(Json)!;
         Assert.Equal(new Version(1, 1, 0), r.Version);
         Assert.EndsWith("/releases/tag/v1.1.0", r.PageUrl);
-        Assert.EndsWith("/SshManager-Setup-1.1.0.exe", r.SetupUrl);
+        Assert.EndsWith(OperatingSystem.IsWindows() ? "/SshManager-Setup-1.1.0.exe" : "/sshmanager_1.1.0_amd64.deb", r.SetupUrl);
     }
 
     [Fact]

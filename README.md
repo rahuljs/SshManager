@@ -2,7 +2,7 @@
 
 # SSH Manager
 
-A Windows desktop app (.NET 8, WPF, Fluent UI) for managing `~/.ssh/config` hosts, keys and
+A desktop app for Windows and Ubuntu (.NET 8) for managing `~/.ssh/config` hosts, keys and
 tunnels without hand-editing files — and for looking after the servers behind them.
 
 <picture>
@@ -10,7 +10,7 @@ tunnels without hand-editing files — and for looking after the servers behind 
   <img src="docs/screenshots/hosts-dark.png" alt="Hosts page: grouped host list with favourites, and the settings form of the selected host" />
 </picture>
 
-## Install
+## Install on Windows
 
 1. Download **`SshManager-Setup-x.y.z.exe`** from the [latest release](https://github.com/rahuljs/SshManager/releases/latest).
 2. Run it. It installs for your user only (no admin prompt) into `%LOCALAPPDATA%\Programs\SSH Manager`
@@ -29,6 +29,22 @@ when a new release is out (Settings ▸ About; once a day, only asks GitHub, can
 Uninstalling (Settings ▸ Apps) never touches your `.ssh` folder.
 
 Requires Windows 10 1809 or later (x64) and the built-in OpenSSH client.
+
+## Install on Ubuntu
+
+For Ubuntu 22.04 and later (64-bit Intel/AMD). Releases after 1.1.2 include a `.deb`; until then, build it as shown
+under [Build and run](#build-and-run). Then:
+
+```bash
+sudo apt install ./sshmanager_x.y.z_amd64.deb
+```
+
+It appears in the app list as **SSH Manager**; `sudo apt remove sshmanager` uninstalls it and never touches `~/.ssh`.
+It is the same app with these differences:
+- Saved passwords go to your login keyring (Passwords and Keys) instead of Windows Credential Manager.
+- Terminals open in your desktop's own terminal app; deleted keys go to the Trash.
+- There is no PuTTY import and no system-wide Ctrl+Alt+S shortcut.
+- Settings are in `~/.config/SshManager/state.json`.
 
 ## Features
 
@@ -135,7 +151,17 @@ Copy-Item $HOME\.ssh\config $HOME\.ssh\config.try
 dotnet run --project src/SshManager.App -- --config $HOME\.ssh\config.try
 ```
 
-Release build (tests, self-contained publish, portable zip, and the setup if
+Ubuntu app and its `.deb` (on Linux; the first line also works on Windows):
+
+```bash
+dotnet publish src/SshManager.Linux -c Release -r linux-x64 --self-contained -o artifacts/publish-linux
+bash build/deb.sh artifacts/publish-linux 1.0.0 artifacts
+```
+
+`src/SshManager.Core` and the view models are shared; `src/SshManager.App` has the Windows screens (WPF) and
+`src/SshManager.Linux` the Ubuntu ones (Avalonia).
+
+Windows release build (tests, self-contained publish, portable zip, and the setup if
 [Inno Setup 6](https://jrsoftware.org/isinfo.php) is installed):
 
 ```powershell
@@ -147,7 +173,7 @@ settings (`--state`) and a fake ssh (`--ssh`), all under `C:\Demo`. It never tou
 
 ## Releasing
 
-Push a version tag; GitHub Actions tests, builds the setup and portable zip, and publishes the release:
+Push a version tag; GitHub Actions tests, builds the Windows setup, the portable zip and the `.deb`, and publishes the release:
 
 ```powershell
 git tag v1.0.1
@@ -158,7 +184,8 @@ The icon is drawn by `tools/make-icon.ps1` (regenerates `src/SshManager.App/Asse
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The Ubuntu app includes icons from Microsoft's
+[Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons) (MIT, see `src/SshManager.Linux/Assets/FluentIcons-LICENSE.txt`).
 
 ## Not yet
 

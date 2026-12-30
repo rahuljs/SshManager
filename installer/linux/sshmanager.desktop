@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=SSH Manager
+Comment=Manage SSH hosts, keys, tunnels and servers
+Exec=/usr/bin/sshmanager
+Icon=sshmanager
+Terminal=false
+Categories=Network;RemoteAccess;
+Keywords=ssh;server;terminal;tunnel;
+StartupWMClass=sshmanager

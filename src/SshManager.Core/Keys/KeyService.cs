@@ -48,7 +48,7 @@ public sealed class KeyService(OpenSshCli cli, string sshDirectory)
     }
 
     private static IReadOnlyList<string> Problems(string path)
-        => OperatingSystem.IsWindows() ? KeyPermissions.FindProblems(path) : [];
+        => KeyPermissions.FindProblems(path);
 
     public string PathFor(string name) => Path.Combine(SshDirectory, name);
 
@@ -129,11 +129,8 @@ public sealed class KeyService(OpenSshCli cli, string sshDirectory)
 
     public static string? FindPuttygen()
     {
-        foreach (var dir in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries))
-        {
-            var candidate = Path.Combine(dir.Trim(), "puttygen.exe");
-            if (File.Exists(candidate)) return candidate;
-        }
+        if (!OperatingSystem.IsWindows()) return Platform.FindOnPath("puttygen");
+        if (Platform.FindOnPath("puttygen.exe") is { } found) return found;
         var programFiles = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "PuTTY", "puttygen.exe");
         return File.Exists(programFiles) ? programFiles : null;
     }
@@ -145,7 +142,7 @@ public sealed class KeyService(OpenSshCli cli, string sshDirectory)
         var target = PathFor(baseName);
         if (File.Exists(target)) target = PathFor(baseName + "_openssh");
         RunScript("Convert PuTTY key",
-            $"{Q(puttygen)} {Q(ppk.PrivatePath)} -O private-openssh -o {Q(target)}\r\n" +
+            $"{Q(puttygen)} {Q(ppk.PrivatePath)} -O private-openssh -o {Q(target)}{Platform.NewLine}" +
             $"{Q(puttygen)} {Q(ppk.PrivatePath)} -O public-openssh -o {Q(target + ".pub")}");
         return target;
     }
@@ -153,6 +150,13 @@ public sealed class KeyService(OpenSshCli cli, string sshDirectory)
     /// <summary>Runs commands in a terminal via a temporary .cmd file (avoids nested quoting problems).</summary>
     private void RunScript(string title, string commands, string? cleanup = null)
     {
+        if (!OperatingSystem.IsWindows())
+        {
+            LinuxTerminal.Run(title, "umask 077\n" + commands + "\ncode=$?\necho\n" +
+                "if [ $code -eq 0 ]; then echo Done.; else echo 'Something went wrong - see the message above.'; fi\n" +
+                (cleanup is null ? "" : $"rm -f -- {Q(cleanup)}\n") + "read -rp 'Press Enter to close.'");
+            return;
+        }
         var script = Path.Combine(Path.GetTempPath(), $"sshmanager-{Guid.NewGuid():N}.cmd");
         var sb = new StringBuilder();
         sb.AppendLine("@echo off");
@@ -169,5 +173,5 @@ public sealed class KeyService(OpenSshCli cli, string sshDirectory)
     private static string SafeComment(string comment)
         => new(comment.Where(c => !"\"%&|<>^'`".Contains(c)).ToArray());
 
-    private static string Q(string s) => "\"" + s + "\"";
+    private static string Q(string s) => OperatingSystem.IsWindows() ? "\"" + s + "\"" : LinuxTerminal.Quote(s);
 }

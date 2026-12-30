@@ -81,10 +81,7 @@ public sealed partial class SettingsViewModel(
     [RelayCommand]
     private void OpenStateFolder() => OpenFolder(Path.GetDirectoryName(statePath)!);
 
-    private static void OpenFolder(string path)
-    {
-        if (Directory.Exists(path)) Process.Start(new ProcessStartInfo("explorer.exe", $"\"{path}\"") { UseShellExecute = true });
-    }
+    private static void OpenFolder(string path) => Platform.OpenFolder(path);
 
     public void RefreshPaths() => OnPropertyChanged(nameof(IncludedFiles));
 

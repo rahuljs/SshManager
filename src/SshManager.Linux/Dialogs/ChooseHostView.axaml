@@ -1,0 +1,7 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="SshManager.App.Dialogs.ChooseHostView" Width="440" xmlns:ui="using:SshManager.App.Controls">
+    <StackPanel>
+        <TextBlock TextWrapping="Wrap" Margin="0,0,0,10" Text="A terminal opens and connects to the server; type its password there if asked. The public key is added to ~/.ssh/authorized_keys only if it isn't there yet."/>
+        <TextBlock Text="Server" Margin="0,0,0,4"/>
+        <ComboBox ItemsSource="{Binding Hosts}" SelectedItem="{Binding Selected}"/>
+    </StackPanel>
+</UserControl>

@@ -18,13 +18,13 @@ public sealed record CliResult(int ExitCode, string StdOut, string StdErr, bool 
     }
 }
 
-/// <summary>Thin wrapper over the Windows OpenSSH client (ssh.exe / ssh-keygen.exe).</summary>
+/// <summary>Thin wrapper over the system's OpenSSH client (ssh / ssh-keygen).</summary>
 public sealed class OpenSshCli
 {
     public OpenSshCli(string? sshPath = null, string? sshKeygenPath = null)
     {
-        SshPath = sshPath ?? Resolve("ssh.exe");
-        SshKeygenPath = sshKeygenPath ?? Resolve("ssh-keygen.exe");
+        SshPath = sshPath ?? Resolve("ssh");
+        SshKeygenPath = sshKeygenPath ?? Resolve("ssh-keygen");
     }
 
     public string SshPath { get; }
@@ -55,13 +55,14 @@ public sealed class OpenSshCli
     /// </summary>
     public static readonly IReadOnlyList<string> NoRemoteCommand = ["-o", "RemoteCommand=none"];
 
-    /// <summary>"set" lines for a .cmd file so ssh in a visible terminal uses the saved password (empty if none).</summary>
+    /// <summary>"set" lines for a .cmd file ("export" lines for a Linux script) so ssh in a visible terminal uses the saved password (empty if none).</summary>
     public string TerminalEnvironmentLines(string alias)
     {
         if (!UsesSavedPassword(alias)) return "";
         var sb = new System.Text.StringBuilder();
         foreach (var (name, value) in AskPass.Environment(AskPassProgram!, alias, interactive: true))
-            sb.AppendLine($"set \"{name}={value.Replace("%", "%%").Replace("\"", "")}\"");
+            if (OperatingSystem.IsWindows()) sb.AppendLine($"set \"{name}={value.Replace("%", "%%").Replace("\"", "")}\"");
+            else sb.Append($"export {name}={LinuxTerminal.Quote(value)}\n");
         return sb.ToString();
     }
 
@@ -71,8 +72,10 @@ public sealed class OpenSshCli
     /// <summary>Terminal options for a call that sends its own command (also overrides a host's RemoteCommand).</summary>
     public string CommandOptions(string alias) => TerminalOptions(alias) + "-o RemoteCommand=none ";
 
-    private static string Resolve(string exe)
+    private static string Resolve(string program)
     {
+        if (!OperatingSystem.IsWindows()) return File.Exists("/usr/bin/" + program) ? "/usr/bin/" + program : program;
+        var exe = program + ".exe";
         var system = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "OpenSSH", exe);
         return File.Exists(system) ? system : exe; // fall back to PATH (e.g. Git for Windows)
     }
@@ -194,6 +197,18 @@ public sealed class OpenSshCli
     public void OpenInTerminal(string alias, string? configPath, string? remoteCommand = null)
     {
         if (remoteCommand is not null && remoteCommand.Contains('"')) throw new ArgumentException("Remote command must not contain double quotes.", nameof(remoteCommand));
+        if (!OperatingSystem.IsWindows())
+        {
+            var line = TerminalEnvironmentLines(alias) + LinuxTerminal.Quote(SshPath) + " " +
+                       (remoteCommand is null ? TerminalOptions(alias) : "-t " + CommandOptions(alias)) +
+                       (configPath is null ? "" : $"-F {LinuxTerminal.Quote(configPath)} ") + LinuxTerminal.Quote(alias) +
+                       (remoteCommand is null ? "" : " " + LinuxTerminal.Quote(remoteCommand));
+            var hint = UsesSavedPassword(alias)
+                ? "echo 'If it says Permission denied, the saved password is wrong or changed: update it on the host'\\''s Settings tab.'\n" : "";
+            // 255 = ssh itself failed: keep the window open so the message can be read.
+            LinuxTerminal.Run(alias, line + "\nif [ $? -eq 255 ]; then\necho\n" + hint + "read -rp 'Press Enter to close.'\nfi");
+            return;
+        }
         var tail = remoteCommand is null ? "" : $" \"{remoteCommand.Replace("%", "%%")}\"";
         if (UsesSavedPassword(alias))
         {
@@ -225,6 +240,12 @@ public sealed class OpenSshCli
     public void RunInTerminal(string title, string exe, IEnumerable<string> args, bool keepOpen = false)
     {
         var argList = args.ToList();
+        if (!OperatingSystem.IsWindows())
+        {
+            LinuxTerminal.Run(title, string.Join(" ", argList.Prepend(exe).Select(LinuxTerminal.Quote)) +
+                                     (keepOpen ? "\necho\nread -rp 'Press Enter to close.'" : "\n[ $? -eq 0 ] || read -rp 'Press Enter to close.'"));
+            return;
+        }
         try
         {
             var wt = new ProcessStartInfo("wt.exe") { UseShellExecute = false };
@@ -249,6 +270,16 @@ public sealed class OpenSshCli
     public void RunRemoteInTerminal(string title, string alias, string? configPath, string remoteCommand, string? banner = null)
     {
         if (remoteCommand.Contains('"')) throw new ArgumentException("Remote command must not contain double quotes.", nameof(remoteCommand));
+        if (!OperatingSystem.IsWindows())
+        {
+            var q = LinuxTerminal.Quote;
+            LinuxTerminal.Run(title,
+                (banner is null ? "" : string.Concat(banner.Split('\n').Select(l => $"printf '%s\\n' {q(l.TrimEnd('\r'))}\n"))) + "echo\n" +
+                TerminalEnvironmentLines(alias) +
+                $"{q(SshPath)} -t {CommandOptions(alias)}{(configPath is null ? "" : $"-F {q(configPath)} ")}{q(alias)} {q(remoteCommand)}\n" +
+                "code=$?\necho\necho \"Finished (exit code $code).\"\nread -rp 'Press Enter to close.'");
+            return;
+        }
         static string Q(string s) => "\"" + s + "\"";
         static string Cmd(string s) => s.Replace("%", "%%"); // .cmd files expand %VAR%
 

@@ -8,8 +8,8 @@ namespace SshManager.Core.Tests;
 
 public class TransferTests
 {
-    private const string Ssh = @"C:\Users\someone\.ssh";
-    private const string Config = "# group: Shop\r\n# main server\r\nHost web www\r\n\tHostName = 203.0.113.5\r\n    User deploy\r\n    IdentityFile C:\\Users\\someone\\.ssh\\id_web\r\n\r\nHost db\r\n    HostName 203.0.113.6";
+    private static readonly string Ssh = OperatingSystem.IsWindows() ? @"C:\Users\someone\.ssh" : "/home/someone/.ssh";
+    private static readonly string Config = "# group: Shop\r\n# main server\r\nHost web www\r\n\tHostName = 203.0.113.5\r\n    User deploy\r\n    IdentityFile " + Path.Combine(Ssh, "id_web") + "\r\n\r\nHost db\r\n    HostName 203.0.113.6";
 
     private static AppState State()
     {

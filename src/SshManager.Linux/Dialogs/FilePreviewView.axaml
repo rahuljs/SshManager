@@ -1,0 +1,6 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="SshManager.App.Dialogs.FilePreviewView" xmlns:ui="using:SshManager.App.Controls">
+    <DockPanel Width="760">
+        <TextBlock DockPanel.Dock="Top" Text="{Binding Note}" TextWrapping="Wrap" Margin="0,0,0,8" Classes="Hint"/>
+        <TextBox Text="{Binding Text, Mode=OneWay}" IsReadOnly="True" Height="440" FontFamily="{StaticResource Mono}" FontSize="12" TextWrapping="NoWrap" VerticalContentAlignment="Top" ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.HorizontalScrollBarVisibility="Auto"/>
+    </DockPanel>
+</UserControl>

@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The Ubuntu/Linux app. Windows are Avalonia; the view models are the very same files the Windows app uses. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>sshmanager</AssemblyName>
+    <RootNamespace>SshManager.App</RootNamespace>
+    <Description>Linux app to manage SSH config, keys, tunnels and servers.</Description>
+    <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <!-- Dialogs in the shared view models are called synchronously; see Dialogs/DialogWindow. -->
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="11.3.24" />
+    <PackageReference Include="Avalonia.Desktop" Version="11.3.24" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.24" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="11.3.24" />
+    <PackageReference Include="Avalonia.AvaloniaEdit" Version="11.3.0" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.2.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\SshManager.App\ViewModels\*.cs" LinkBase="ViewModels" />
+    <Compile Include="..\SshManager.App\Services\ConfigSession.cs;..\SshManager.App\Services\ToastService.cs;..\SshManager.App\Services\TunnelManager.cs;..\SshManager.App\Services\AppInfo.cs" LinkBase="Services" />
+    <AvaloniaResource Include="Assets\*.ttf;Assets\*.png" />
+    <EmbeddedResource Include="..\SshManager.App\Assets\*.xshd" LogicalName="SshManager.App.Assets.%(Filename).xshd" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\SshManager.Core\SshManager.Core.csproj" />
+  </ItemGroup>
+
+</Project>

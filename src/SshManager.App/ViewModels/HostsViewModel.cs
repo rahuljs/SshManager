@@ -441,7 +441,7 @@ public sealed partial class HostsViewModel : ObservableObject
     {
         var target = Target(item)!;
         if (!target.HasSavedPassword) return;
-        if (!_dialogs.Confirm("Forget password", $"Remove the saved password for {target.Alias} from Windows Credential Manager?\n\n" +
+        if (!_dialogs.Confirm("Forget password", $"Remove the saved password for {target.Alias} from {Platform.PasswordStore}?\n\n" +
                 "Connect will ask for it in the terminal again, and the checks will need key login.", "Forget", danger: true)) return;
         CredentialStore.Delete(target.Alias);
         target.RefreshLogin();
@@ -601,7 +601,7 @@ public sealed partial class HostsViewModel : ObservableObject
         var preview = $"Host {name}\n    (same HostName, User, Port and key as {target.Alias})\n    RequestTTY yes\n    RemoteCommand {remote}";
         if (!_dialogs.Confirm("Add terminal entry to ssh config",
                 $"This adds a new host to your ssh config:\n\n{preview}\n\n" +
-                $"Then `ssh {name}` in any terminal (Windows Terminal, PowerShell, VS Code's terminal) opens a shell in {folder}.\n\n" +
+                $"Then `ssh {name}` in any terminal ({Platform.TerminalExamples}) opens a shell in {folder}.\n\n" +
                 $"Keep using {target.Alias} for scp, sftp, WinSCP, git, VS Code Remote and SSH Manager's tabs: an entry with RemoteCommand can only open a shell.\n\n" +
                 "It is written when you press Save.", "Add")) return;
 

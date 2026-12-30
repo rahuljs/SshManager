@@ -1,0 +1,128 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:ui="using:SshManager.App.Controls" xmlns:vm="using:SshManager.App.ViewModels" xmlns:core="using:SshManager.Core.Remote" x:Class="SshManager.App.Pages.SoftwareView">
+    <UserControl.Resources>
+        <!-- End-of-life badge shared by cards and framework rows -->
+        <DataTemplate x:Key="EolBadge" DataType="core:SoftwareItem">
+            <Border x:Name="Badge" Padding="6,1" CornerRadius="4" HorizontalAlignment="Left" ToolTip.Tip="{Binding Eol.Text}" IsVisible="{Binding Eol, Converter={StaticResource VisibleWhen}}">
+                <TextBlock Text="{Binding Eol.Text}" FontSize="11"/>
+            <Border.Background><MultiBinding Converter="{StaticResource Rules}" ConverterParameter="$SystemFillColorSuccessBackgroundBrush|0:EndOfLife=$SystemFillColorCriticalBackgroundBrush|0:EndingSoon=$SystemFillColorCautionBackgroundBrush"><Binding Path="Eol.Status"/></MultiBinding></Border.Background></Border>
+            
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <DockPanel Margin="0,8,0,0">
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+            <ui:Button DockPanel.Dock="Left" Appearance="Primary" Icon="AppsList24" Content="Detect software" Command="{Binding DetectCommand}" IsEnabled="{Binding IsBusy, Converter={StaticResource Invert}}"/>
+            <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
+                <TextBlock Text="{Binding Summary}" FontWeight="SemiBold" IsVisible="{Binding Summary, Converter={StaticResource VisibleWhen}}"/>
+                <TextBlock TextWrapping="Wrap" Classes="Hint">
+                    <Run Text="{Binding FetchedText, Mode=OneWay}"/>
+                    <Run Text=" Runs version commands only (php -v, nginx -v…) and reads app version files in your folders."/>
+                </TextBlock>
+            </StackPanel>
+        </DockPanel>
+
+        <ProgressBar DockPanel.Dock="Top" IsIndeterminate="True" Height="3" Margin="0,0,0,8" IsVisible="{Binding IsBusy, Converter={StaticResource VisibleWhen}}"/>
+
+        <Border DockPanel.Dock="Top" Margin="0,0,0,8" Padding="14,10" CornerRadius="8" Background="{DynamicResource SystemFillColorCriticalBackgroundBrush}" IsVisible="{Binding Error, Converter={StaticResource VisibleWhen}}">
+            <TextBlock Text="{Binding Error}" TextWrapping="Wrap"/>
+        </Border>
+
+        <Grid>
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding HasResults, Converter={StaticResource VisibleWhen}, ConverterParameter=invert}">
+                <ui:SymbolIcon Symbol="AppsList24" FontSize="40" HorizontalAlignment="Center" Opacity="0.6"/>
+                <TextBlock Text="No software scan yet" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,8,0,4"/>
+                <TextBlock HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="460" Text="Finds web servers, runtimes, databases, frameworks and CMS sites (WordPress, Laravel…), package managers and tools, and flags versions past end of life." Classes="Hint"/>
+            </StackPanel>
+
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,12,12" IsVisible="{Binding HasResults, Converter={StaticResource VisibleWhen}}">
+                <StackPanel>
+                    <ItemsControl ItemsSource="{Binding Categories}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="vm:SoftwareCategoryGroup">
+                                <StackPanel Margin="0,0,0,14">
+                                    <StackPanel Orientation="Horizontal" Margin="2,0,0,8">
+                                        <ui:SymbolIcon Symbol="{Binding Icon}" FontSize="20" Margin="0,0,8,0"/>
+                                        <TextBlock Text="{Binding Header}" FontSize="15" FontWeight="SemiBold"/>
+                                    </StackPanel>
+
+                                    <!-- Cards (everything except frameworks) -->
+                                    <ItemsControl ItemsSource="{Binding Items}" IsVisible="{Binding IsFrameworks, Converter={StaticResource VisibleWhen}, ConverterParameter=invert}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate DataType="core:SoftwareItem">
+                                                <Border Width="232" Margin="0,0,8,8" Padding="14,10" Classes="Card" ToolTip.Tip="{Binding Raw}">
+                                                    <StackPanel>
+                                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                                        <TextBlock Text="{Binding VersionText}" FontSize="20" FontWeight="SemiBold" Margin="0,2,0,4" TextTrimming="CharacterEllipsis"/>
+                                                        <ContentControl Content="{Binding}" ContentTemplate="{StaticResource EolBadge}" Margin="0,0,0,4"/>
+                                                        <TextBlock Text="{Binding Location}" FontSize="11" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextFillColorTertiaryBrush}" FontFamily="{StaticResource Mono}"/>
+                                                    </StackPanel>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+
+                                    <!-- Framework / CMS sites as rows with their folder -->
+                                    <Border Padding="14,6" Classes="Card" IsVisible="{Binding IsFrameworks, Converter={StaticResource VisibleWhen}}">
+                                        <ItemsControl ItemsSource="{Binding Items}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate DataType="core:SoftwareItem">
+                                                    <Grid Margin="0,5">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="130"/>
+                                                            <ColumnDefinition Width="110"/>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
+                                                        <TextBlock Grid.Column="1" Text="{Binding VersionText}" FontFamily="{StaticResource Mono}"/>
+                                                        <ContentControl Grid.Column="2" Content="{Binding}" ContentTemplate="{StaticResource EolBadge}" Margin="0,0,10,0"/>
+                                                        <TextBlock Grid.Column="3" Text="{Binding Location}" FontFamily="{StaticResource Mono}" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Location}"/>
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </Border>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <!-- PHP extensions -->
+                    <StackPanel Margin="0,0,0,14" IsVisible="{Binding PhpExtensions.Count, Converter={StaticResource VisibleWhen}}">
+                        <StackPanel Orientation="Horizontal" Margin="2,0,0,8">
+                            <ui:SymbolIcon Symbol="PuzzlePiece24" FontSize="20" Margin="0,0,8,0"/>
+                            <TextBlock FontSize="15" FontWeight="SemiBold">
+                                <Run Text="PHP extensions ("/><Run Text="{Binding PhpExtensions.Count, Mode=OneWay}"/><Run Text=")"/>
+                            </TextBlock>
+                        </StackPanel>
+                        <Border Padding="10,8" Classes="Card">
+                            <ItemsControl ItemsSource="{Binding PhpExtensions}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Padding="7,2" Margin="0,0,6,6" CornerRadius="4" Background="{DynamicResource ControlFillColorTertiaryBrush}">
+                                            <TextBlock Text="{Binding}" FontSize="12"/>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- All packages -->
+                    <Expander Header="{Binding PackagesHeader}" IsVisible="{Binding PackagesHeader, Converter={StaticResource VisibleWhen}}">
+                        <DockPanel Margin="0,8,0,0">
+                            <ui:TextBox AutomationProperties.Name="Search packages" DockPanel.Dock="Top" Text="{Binding PackageSearch, UpdateSourceTrigger=PropertyChanged, Delay=200}" Icon="Search24" Margin="0,0,0,6" Watermark="Search packages…"/>
+                            <ListBox AutomationProperties.Name="Packages" ItemsSource="{Binding Packages}" Height="320" FontFamily="{StaticResource Mono}" FontSize="12"/>
+                        </DockPanel>
+                    </Expander>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+    </DockPanel>
+</UserControl>

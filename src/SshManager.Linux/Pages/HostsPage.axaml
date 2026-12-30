@@ -1,0 +1,520 @@
+<UserControl x:Class="SshManager.App.Pages.HostsPage" xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ui="using:SshManager.App.Controls" xmlns:vm="using:SshManager.App.ViewModels" xmlns:core="using:SshManager.Core.Remote"
+    xmlns:local="using:SshManager.App.Pages" xmlns:edit="using:AvaloniaEdit">
+    <UserControl.Styles>
+        <Style Selector="ListBoxItem">
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        </Style>
+    </UserControl.Styles>
+    <Grid x:Name="HostGrid">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="300" MinWidth="220" MaxWidth="700" />
+            <ColumnDefinition Width="8" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <DockPanel>
+            <ui:TextBox AutomationProperties.Name="Search hosts" x:Name="SearchBox" DockPanel.Dock="Top" Margin="0,0,0,8"
+                Watermark="Search hosts (Ctrl+F)" Icon="Search24" Classes="clearButton"
+                Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" />
+            <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8" IsVisible="{Binding HasRecent, Converter={StaticResource VisibleWhen}}">
+                <TextBlock Text="Recent" Classes="Hint" Margin="2,0,0,4" />
+                <ItemsControl ItemsSource="{Binding RecentHosts}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="vm:HostItemViewModel">
+                            <ui:Button Content="{Binding Alias}" Margin="0,0,6,6" Padding="10,3" FontSize="12" Icon="Play24" ToolTip.Tip="Connect"
+                                Command="{Binding $parent[UserControl].DataContext.ConnectCommand}" CommandParameter="{Binding}" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+            <WrapPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+                <ui:Button Appearance="Primary" Icon="Add24" Content="New host" Command="{Binding NewHostCommand}" ToolTip.Tip="Ctrl+N" Margin="0,0,6,0" />
+                <ui:Button AutomationProperties.Name="Duplicate host" Icon="Copy24" Command="{Binding DuplicateHostCommand}"
+                    ToolTip.Tip="Duplicate (Ctrl+D)" Margin="0,0,6,0" />
+                <ui:Button AutomationProperties.Name="Delete host" Icon="Delete24" Command="{Binding DeleteHostCommand}"
+                    ToolTip.Tip="Delete (Del) — you can Undo" Margin="0,0,6,0" />
+                <ui:Button AutomationProperties.Name="Import hosts" Icon="ArrowImport24" ToolTip.Tip="Import hosts" Margin="0,0,6,0"
+                    Command="{Binding ImportFileCommand}">
+                    </ui:Button>
+                <ui:Button AutomationProperties.Name="Export hosts" Icon="ArrowExportLtr24" Command="{Binding ExportCommand}"
+                    ToolTip.Tip="Export hosts to a file" />
+            </WrapPanel>
+            <Grid>
+                <ui:ViewList AutomationProperties.Name="Hosts" x:Name="HostList" BorderThickness="0" Background="Transparent"
+                    DoubleTapped="HostList_DoubleTapped" KeyDown="HostList_KeyDown" View="{Binding HostsView}" Selected="{Binding SelectedHost}">
+                    <ui:ViewList.DataTemplates>
+                        <DataTemplate DataType="vm:HostItemViewModel">
+                            <Grid Margin="0,4" Background="Transparent">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.ContextMenu>
+                                    <ContextMenu>
+                                        <MenuItem Header="Connect" ui:Row.Command="ConnectCommand" />
+                                        <MenuItem Header="Test connection" ui:Row.Command="TestCommand" />
+                                        <Separator />
+                                        <MenuItem Header="Copy ssh command" ui:Row.Command="CopySshCommandCommand" />
+                                        <MenuItem Header="Copy hostname" ui:Row.Command="CopyHostNameCommand" />
+                                        <MenuItem Header="Favourite on/off" ui:Row.Command="ToggleFavoriteCommand" />
+                                        <Separator />
+                                        <MenuItem Header="Duplicate" ui:Row.Command="DuplicateHostCommand" />
+                                        <MenuItem Header="Export…" ui:Row.Command="ExportCommand" />
+                                        <MenuItem Header="Delete" ui:Row.Command="DeleteHostCommand" />
+                                    </ContextMenu>
+                                </Grid.ContextMenu>
+                                <Grid Width="34" Height="34" Margin="0,0,10,0" VerticalAlignment="Center" ToolTip.Tip="{Binding StatusText}">
+                                    <Border CornerRadius="17" Background="{DynamicResource ControlFillColorSecondaryBrush}">
+                                        <TextBlock Text="{Binding Initial}" FontWeight="SemiBold" HorizontalAlignment="Center"
+                                            VerticalAlignment="Center" />
+                                    </Border>
+                                    <Ellipse Width="11" Height="11" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                                        Stroke="{DynamicResource SolidBackgroundFillColorBaseBrush}" StrokeThickness="2"
+                                        Fill="{Binding Status, Converter={StaticResource StatusBrush}}" />
+                                </Grid>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                        <Border Margin="6,0,0,0" Padding="5,0" CornerRadius="4" VerticalAlignment="Center"
+                                            Background="{DynamicResource ControlFillColorTertiaryBrush}"
+                                            IsVisible="{Binding SourceName, Converter={StaticResource VisibleWhen}}">
+                                            <TextBlock Text="{Binding SourceName}" FontSize="10" />
+                                        </Border>
+                                        <Border Margin="6,0,0,0" Padding="5,0" CornerRadius="4" VerticalAlignment="Center"
+                                            Background="{DynamicResource ControlFillColorTertiaryBrush}"
+                                            IsVisible="{Binding DeviceBadge, Converter={StaticResource VisibleWhen}}">
+                                            <TextBlock Text="{Binding DeviceBadge}" FontSize="10" />
+                                        </Border>
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding Subtitle}" FontSize="12" TextTrimming="CharacterEllipsis"
+                                        Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                </StackPanel>
+                                <Ellipse Grid.Column="2" Width="7" Height="7" Margin="6,0" VerticalAlignment="Center"
+                                    Fill="{DynamicResource AccentTextFillColorPrimaryBrush}" ToolTip.Tip="Unsaved changes"
+                                    IsVisible="{Binding IsModified, Converter={StaticResource VisibleWhen}}" />
+                                <ui:Button AutomationProperties.Name="Favourite" Grid.Column="3" Appearance="Transparent" Padding="4"
+                                    ToolTip.Tip="Favourite" IsVisible="{Binding CanConnect, Converter={StaticResource VisibleWhen}}"
+                                    Command="{Binding $parent[UserControl].DataContext.ToggleFavoriteCommand}" CommandParameter="{Binding}">
+                                    <ui:SymbolIcon Symbol="Star24" Filled="{Binding IsFavorite}" />
+                                </ui:Button>
+                            </Grid>
+                        </DataTemplate>
+                    </ui:ViewList.DataTemplates>
+                </ui:ViewList>
+                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="16"
+                    IsVisible="{Binding IsConfigEmpty, Converter={StaticResource VisibleWhen}}">
+                    <ui:SymbolIcon Symbol="Server24" FontSize="40" HorizontalAlignment="Center" Opacity="0.6" />
+                    <TextBlock Text="No hosts yet" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,8,0,4" />
+                    <TextBlock Text="Add your first server with New host." Classes="Hint" HorizontalAlignment="Center" />
+                </StackPanel>
+                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="16"
+                    IsVisible="{Binding NoResults, Converter={StaticResource VisibleWhen}}">
+                    <TextBlock Text="No hosts match your search" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,0,0,8" />
+                    <ui:Button Content="Clear search" HorizontalAlignment="Center" Command="{Binding ClearSearchCommand}" />
+                </StackPanel>
+            </Grid>
+        </DockPanel>
+        <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" Background="Transparent" x:Name="HostListSplitter" ResizeDirection="Columns" />
+        <Grid Grid.Column="2">
+            <TextBlock Text="Select a host" HorizontalAlignment="Center" VerticalAlignment="Center" Classes="Hint"
+                IsVisible="{Binding SelectedHost, Converter={StaticResource VisibleWhen}, ConverterParameter=invert}" />
+            <DockPanel IsVisible="{Binding SelectedHost, Converter={StaticResource VisibleWhen}}">
+                <Border DockPanel.Dock="Top" Classes="Card" Margin="0,0,0,8">
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                            <ui:Button Appearance="Primary" Icon="Play24" Content="Connect" Command="{Binding ConnectCommand}"
+                                ToolTip.Tip="Open in a terminal (Ctrl+Enter)" Margin="0,0,6,0" />
+                            <ui:Button Icon="PlugConnected24" Content="Test" Command="{Binding TestCommand}"
+                                ToolTip.Tip="Log in with key/agent only and run 'exit' (F5)" Margin="0,0,6,0" />
+                            <ui:Button Icon="ArrowUndo24" Content="Discard host changes" Command="{Binding DiscardHostChangesCommand}"
+                                IsVisible="{Binding SelectedIsModified, Converter={StaticResource VisibleWhen}}" />
+                        </StackPanel>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="{Binding SelectedHost.Title}" FontSize="20" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{Binding SelectedHost.Subtitle}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                            <TextBlock Text="{Binding SelectedHost.StatusText}" Classes="Hint" Margin="0,2,0,0" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                <TabControl x:Name="Tabs" SelectionChanged="Tabs_SelectionChanged" FontSize="13">
+                    <TabControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <UniformGrid Rows="1" />
+                        </ItemsPanelTemplate>
+                    </TabControl.ItemsPanel>
+                    <TabControl.Styles>
+                        <Style Selector="TabItem">
+                            <Setter Property="MinWidth" Value="0" />
+                            <Setter Property="MinHeight" Value="34" />
+                            <Setter Property="FontSize" Value="13" />
+                            <Setter Property="FontWeight" Value="Normal" />
+                            <Setter Property="Padding" Value="2,0" />
+                            <Setter Property="HorizontalAlignment" Value="Stretch" />
+                            <Setter Property="HorizontalContentAlignment" Value="Center" />
+                        </Style>
+                    </TabControl.Styles>
+                    <TabItem Header="Settings">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="4,0,12,12">
+                            <!-- A left-aligned panel would size the two columns by their content; a capped column keeps them equal. -->
+                            <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="760" /></Grid.ColumnDefinitions>
+                            <StackPanel DataContext="{Binding Editor}">
+                                <TextBlock IsVisible="{Binding IsEditable, Converter={StaticResource VisibleWhen}, ConverterParameter=invert}"
+                                    Text="Match blocks are conditional; edit them in the Raw tab." Classes="Hint" Margin="0,12,0,0" />
+                                <Grid IsEnabled="{Binding IsEditable}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="16" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="Host (alias)" Classes="FieldLabel" />
+                                        <ui:TextBox AutomationProperties.Name="Host (alias)" Text="{Binding Patterns, UpdateSourceTrigger=LostFocus}"
+                                            Watermark="alias — several separated by spaces" />
+                                        <TextBlock Text="{Binding PatternsError}" Classes="FieldError"
+                                            IsVisible="{Binding PatternsError, Converter={StaticResource VisibleWhen}}" />
+                                        <TextBlock Text="HostName" Classes="FieldLabel" />
+                                        <ui:TextBox AutomationProperties.Name="HostName" Text="{Binding HostName, UpdateSourceTrigger=LostFocus}"
+                                            Watermark="IP address or DNS name" />
+                                        <TextBlock Text="User" Classes="FieldLabel" />
+                                        <ui:TextBox AutomationProperties.Name="User" Text="{Binding User, UpdateSourceTrigger=LostFocus}"
+                                            Watermark="login name" />
+                                        <TextBlock Text="Port" Classes="FieldLabel" />
+                                        <ui:TextBox AutomationProperties.Name="Port" Text="{Binding Port, UpdateSourceTrigger=LostFocus}" Watermark="22" />
+                                        <TextBlock Text="{Binding PortError}" Classes="FieldError"
+                                            IsVisible="{Binding PortError, Converter={StaticResource VisibleWhen}}" />
+                                        <TextBlock Text="ProxyJump" Classes="FieldLabel" />
+                                        <ui:TextBox AutomationProperties.Name="ProxyJump" Text="{Binding ProxyJump, UpdateSourceTrigger=LostFocus}"
+                                            Watermark="bastion alias or user@host" />
+                                        <TextBlock Text="{Binding ProxyJumpWarning}" Classes="FieldWarning"
+                                            IsVisible="{Binding ProxyJumpWarning, Converter={StaticResource VisibleWhen}}" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="Group" Classes="FieldLabel" />
+                                        <ui:EditCombo AutomationProperties.Name="Group" ItemsSource="{Binding $parent[UserControl].DataContext.Groups}"
+                                            Value="{Binding Group}" />
+                                        <TextBlock Text="Device type" Classes="FieldLabel" />
+                                        <ComboBox AutomationProperties.Name="Device type"
+                                            ItemsSource="{Binding $parent[UserControl].DataContext.DeviceTypes}"
+                                            SelectedItem="{Binding $parent[UserControl].DataContext.SelectedHost.DeviceType}"
+                                            ToolTip.Tip="Any = detected automatically the first time you fetch system details. Stored by SSH Manager, not in the ssh config." />
+                                        <TextBlock Text="Login" Classes="FieldLabel" />
+                                        <Border Padding="10,8" CornerRadius="6" Background="{DynamicResource ControlFillColorSecondaryBrush}"
+                                            DataContext="{Binding $parent[UserControl].DataContext.SelectedHost}">
+                                            <StackPanel>
+                                                <DockPanel>
+                                                    <ui:SymbolIcon x:Name="LoginIcon" DockPanel.Dock="Left" Symbol="Key24" FontSize="16"
+                                                        Margin="0,0,6,0" />
+                                                    <TextBlock Text="{Binding LoginText}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                                </DockPanel>
+                                                <WrapPanel Margin="0,8,0,0">
+                                                    <ui:Button Icon="KeyMultiple20" Content="Set up key login" Margin="0,0,6,0" Padding="10,4"
+                                                        Command="{Binding $parent[UserControl].DataContext.SetUpKeyLoginCommand}"
+                                                        ToolTip.Tip="Recommended: type the server password once; a key is installed so it is never needed again" />
+                                                    <ui:Button Icon="Password24" Content="Save password" Margin="0,0,6,0" Padding="10,4"
+                                                        Command="{Binding $parent[UserControl].DataContext.SavePasswordCommand}"
+                                                        IsVisible="{Binding HasSavedPassword, Converter={StaticResource VisibleWhen}, ConverterParameter=invert}"
+                                                        ToolTip.Tip="Store the password in login keyring (&quot;Passwords and Keys&quot;) so the app can log in for you" />
+                                                    <ui:Button Icon="Password24" Content="Change password" Margin="0,0,6,0" Padding="10,4"
+                                                        Command="{Binding $parent[UserControl].DataContext.SavePasswordCommand}"
+                                                        IsVisible="{Binding HasSavedPassword, Converter={StaticResource VisibleWhen}}" />
+                                                    <ui:Button Icon="Delete24" Content="Forget password" Padding="10,4"
+                                                        Command="{Binding $parent[UserControl].DataContext.ForgetPasswordCommand}"
+                                                        IsVisible="{Binding HasSavedPassword, Converter={StaticResource VisibleWhen}}" />
+                                                </WrapPanel>
+                                            </StackPanel>
+                                        </Border>
+                                        <TextBlock Text="Start folder (Connect opens here)" Classes="FieldLabel" />
+                                        <ui:EditCombo AutomationProperties.Name="Start folder" FontFamily="{StaticResource Mono}"
+                                            DataContext="{Binding $parent[UserControl].DataContext.SelectedHost}" ItemsSource="{Binding SiteFolders}"
+                                            ToolTip.Tip="Empty = the home folder. Saved by SSH Manager only (not in the ssh config, so scp/sftp and other tools are unaffected)."
+                                            Value="{Binding StartFolder}" />
+                                        <DockPanel Margin="0,3,0,0">
+                                            <ui:Button DockPanel.Dock="Right" Icon="WindowConsole20" Content="Add terminal entry to ssh config"
+                                                Padding="8,3" Command="{Binding $parent[UserControl].DataContext.CreateShellEntryCommand}"
+                                                ToolTip.Tip="Adds a second host (e.g. name-www) so 'ssh name-www' in any terminal opens in this folder" />
+                                            <TextBlock Classes="Hint" VerticalAlignment="Center" TextWrapping="Wrap"
+                                                Text="Empty = home folder. Used by SSH Manager's Connect; for other terminals add a terminal entry." />
+                                        </DockPanel>
+                                        <TextBlock Text="Key (IdentityFile)" Classes="FieldLabel" />
+                                        <ui:EditCombo AutomationProperties.Name="Key (IdentityFile)"
+                                            ItemsSource="{Binding $parent[UserControl].DataContext.KeyFiles}" Value="{Binding IdentityFile}" />
+                                        <TextBlock Text="{Binding IdentityFileWarning}" Classes="FieldWarning"
+                                            IsVisible="{Binding IdentityFileWarning, Converter={StaticResource VisibleWhen}}" />
+                                        <TextBlock Classes="Hint" Margin="0,3,0,0"
+                                            IsVisible="{Binding ExtraIdentityFiles, Converter={StaticResource VisibleWhen}}">
+                                            <Run Text="+" />
+                                            <Run Text="{Binding ExtraIdentityFiles, Mode=OneWay}" />
+                                            <Run Text=" more IdentityFile lines (see Raw)" />
+                                        </TextBlock>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="12" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel>
+                                                <TextBlock Text="IdentitiesOnly" Classes="FieldLabel" />
+                                                <ui:EditCombo AutomationProperties.Name="IdentitiesOnly" Value="{Binding IdentitiesOnly}"
+                                                    ItemsSource="{x:Static ui:Choices.YesNo}" />
+                                                <TextBlock Text="{Binding IdentitiesOnlyError}" Classes="FieldError"
+                                                    IsVisible="{Binding IdentitiesOnlyError, Converter={StaticResource VisibleWhen}}" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="2">
+                                                <TextBlock Text="ForwardAgent" Classes="FieldLabel" />
+                                                <ui:EditCombo AutomationProperties.Name="ForwardAgent" Value="{Binding ForwardAgent}"
+                                                    ItemsSource="{x:Static ui:Choices.YesNo}" />
+                                                <TextBlock Text="{Binding ForwardAgentError}" Classes="FieldError"
+                                                    IsVisible="{Binding ForwardAgentError, Converter={StaticResource VisibleWhen}}" />
+                                            </StackPanel>
+                                        </Grid>
+                                        <TextBlock Text="ServerAliveInterval (seconds)" Classes="FieldLabel" />
+                                        <ui:TextBox AutomationProperties.Name="ServerAliveInterval"
+                                            Text="{Binding ServerAliveInterval, UpdateSourceTrigger=LostFocus}"
+                                            Watermark="e.g. 60 keeps idle sessions open" />
+                                        <TextBlock Text="{Binding ServerAliveIntervalError}" Classes="FieldError"
+                                            IsVisible="{Binding ServerAliveIntervalError, Converter={StaticResource VisibleWhen}}" />
+                                        <TextBlock Text="LocalForward" Classes="FieldLabel" />
+                                        <ui:TextBox AutomationProperties.Name="LocalForward"
+                                            Text="{Binding LocalForward, UpdateSourceTrigger=LostFocus}" Watermark="e.g. 3307 localhost:3306" />
+                                    </StackPanel>
+                                </Grid>
+                                <StackPanel IsVisible="{Binding HasOtherOptions, Converter={StaticResource VisibleWhen}}">
+                                    <TextBlock Text="Other options" Classes="SectionTitle" />
+                                    <TextBlock Text="Edit these in the Raw tab." Classes="Hint" Margin="0,0,0,6" />
+                                    <Border Classes="Card" Padding="12,8">
+                                        <ItemsControl ItemsSource="{Binding OtherOptions}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock Text="{Binding}" FontFamily="{StaticResource Mono}" Margin="0,2" />
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </Border>
+                                </StackPanel>
+                            </StackPanel>
+                            </Grid>
+                        </ScrollViewer>
+                    </TabItem>
+                    <TabItem Header="Raw">
+                        <DockPanel Margin="0,8,0,0">
+                            <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
+                                <ui:Button Appearance="Primary" Content="Apply raw text" Icon="Checkmark24" Click="ApplyRaw_Click" />
+                                <TextBlock Classes="Hint" VerticalAlignment="Center" Margin="12,0,0,0"
+                                    Text="One Host or Match block (comments above it allowed). Nothing else in the file changes." />
+                            </StackPanel>
+                            <Border Classes="Card" Padding="4">
+                                <edit:TextEditor AutomationProperties.Name="Raw ssh config of this host" x:Name="RawEditor"
+                                    FontFamily="{StaticResource Mono}" FontSize="13" ShowLineNumbers="True" Background="Transparent"
+                                    Foreground="{DynamicResource TextFillColorPrimaryBrush}" HorizontalScrollBarVisibility="Auto"
+                                    VerticalScrollBarVisibility="Auto" />
+                            </Border>
+                        </DockPanel>
+                    </TabItem>
+                    <TabItem Header="Effective" ToolTip.Tip="What ssh will really use (ssh -G)">
+                        <DockPanel Margin="0,8,0,0">
+                            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
+                                <ui:Button Content="Resolve" Icon="ArrowClockwise24" Command="{Binding ResolveEffectiveCommand}" />
+                                <TextBlock Classes="Hint" VerticalAlignment="Center" Margin="12,0,0,0"
+                                    Text="What ssh will really use for this alias, including unsaved edits and Host * defaults." />
+                            </StackPanel>
+                            <Border Classes="Card" Padding="4">
+                                <TextBox AutomationProperties.Name="Effective ssh settings" Text="{Binding EffectiveConfig, Mode=OneWay}"
+                                    IsReadOnly="True" BorderThickness="0" Background="Transparent" FontFamily="{StaticResource Mono}"
+                                    ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.HorizontalScrollBarVisibility="Auto" />
+                            </Border>
+                        </DockPanel>
+                    </TabItem>
+                    <TabItem Header="System">
+                        <DockPanel Margin="0,8,0,0">
+                            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                                <ui:Button DockPanel.Dock="Left" Appearance="Primary" Icon="DesktopPulse24" Content="Get system details"
+                                    Command="{Binding FetchSystemInfoCommand}"
+                                    IsEnabled="{Binding SelectedHost.IsFetchingSystem, Converter={StaticResource Invert}}" />
+                                <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
+                                    <TextBlock Classes="Hint" TextWrapping="Wrap">
+                                        <Run Text="Device type:" />
+                                        <Run Text="{Binding SelectedHost.DeviceType, Mode=OneWay}" FontWeight="SemiBold" />
+                                        <Run Text=" · Logs in with your key (like Test) and runs read-only commands." />
+                                    </TextBlock>
+                                    <TextBlock Text="{Binding SelectedHost.SystemInfo.FetchedText}" Classes="Hint"
+                                        IsVisible="{Binding SelectedHost.SystemInfo, Converter={StaticResource VisibleWhen}}" />
+                                </StackPanel>
+                            </DockPanel>
+                            <ProgressBar DockPanel.Dock="Top" IsIndeterminate="True" Height="3" Margin="0,0,0,8"
+                                IsVisible="{Binding SelectedHost.IsFetchingSystem, Converter={StaticResource VisibleWhen}}" />
+                            <Border DockPanel.Dock="Top" Margin="0,0,0,8" Padding="14,10" CornerRadius="8"
+                                Background="{DynamicResource SystemFillColorCriticalBackgroundBrush}"
+                                IsVisible="{Binding SelectedHost.SystemError, Converter={StaticResource VisibleWhen}}">
+                                <DockPanel>
+                                    <ui:SymbolIcon Symbol="ErrorCircle24" DockPanel.Dock="Left" Margin="0,0,10,0" VerticalAlignment="Top" />
+                                    <TextBlock Text="{Binding SelectedHost.SystemError}" TextWrapping="Wrap" />
+                                </DockPanel>
+                            </Border>
+                            <Grid>
+                                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center"
+                                    IsVisible="{Binding SelectedHost.SystemInfo, Converter={StaticResource VisibleWhen}, ConverterParameter=invert}">
+                                    <ui:SymbolIcon Symbol="DesktopPulse24" FontSize="40" HorizontalAlignment="Center" Opacity="0.6" />
+                                    <TextBlock Text="No system details yet" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center"
+                                        Margin="0,8,0,4" />
+                                    <TextBlock Text="Press Get system details to see OS, CPU, memory and storage." Classes="Hint"
+                                        HorizontalAlignment="Center" />
+                                </StackPanel>
+                                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,12,12"
+                                    IsVisible="{Binding SelectedHost.SystemInfo, Converter={StaticResource VisibleWhen}}">
+                                    <StackPanel DataContext="{Binding SelectedHost.SystemInfo}" MaxWidth="900" HorizontalAlignment="Stretch">
+                                        <Border Classes="Card" Margin="0,0,0,8">
+                                            <DockPanel>
+                                                <ui:SymbolIcon Symbol="Server24" FontSize="32" DockPanel.Dock="Left" Margin="0,0,16,0"
+                                                    VerticalAlignment="Top" />
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding Os}" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                                    <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,2,0,10">
+                                                        <Run Text="{Binding Hostname, Mode=OneWay}" />
+                                                        <Run Text="  ·  up " />
+                                                        <Run Text="{Binding UptimeText, Mode=OneWay}" />
+                                                    </TextBlock>
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="Auto" />
+                                                            <ColumnDefinition Width="*" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <Grid.RowDefinitions>
+                                                            <RowDefinition />
+                                                            <RowDefinition />
+                                                            <RowDefinition />
+                                                        </Grid.RowDefinitions>
+                                                        <TextBlock Text="Kernel" Classes="Hint" Margin="0,2,16,2" />
+                                                        <TextBlock Grid.Column="1" Text="{Binding Kernel}" Margin="0,2" TextWrapping="Wrap" />
+                                                        <TextBlock Grid.Row="1" Text="Architecture" Classes="Hint" Margin="0,2,16,2" />
+                                                        <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Architecture}" Margin="0,2" />
+                                                        <TextBlock Grid.Row="2" Text="IP addresses" Classes="Hint" Margin="0,2,16,2" />
+                                                        <TextBox AutomationProperties.Name="IP addresses" Grid.Row="2" Grid.Column="1"
+                                                            Text="{Binding IpAddresses, Mode=OneWay}" IsReadOnly="True" BorderThickness="0"
+                                                            Background="Transparent" Padding="0" Margin="0,2" TextWrapping="Wrap" />
+                                                    </Grid>
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </Border>
+                                        <UniformGrid Columns="2" Margin="0,0,0,8">
+                                            <Border Classes="Card" Margin="0,0,4,0">
+                                                <StackPanel>
+                                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                                        <ui:SymbolIcon Symbol="DeveloperBoard24" FontSize="20" Margin="0,0,8,0" />
+                                                        <TextBlock Text="Processor" FontWeight="SemiBold" FontSize="15" />
+                                                    </StackPanel>
+                                                    <TextBlock Text="{Binding Cpu}" TextWrapping="Wrap" />
+                                                    <TextBlock Text="{Binding CoresText}" Classes="Hint" Margin="0,2,0,10" />
+                                                    <TextBlock Text="{Binding LoadLabel}" Classes="Hint" />
+                                                    <TextBlock Text="{Binding LoadText}" FontSize="22" FontWeight="SemiBold" />
+                                                </StackPanel>
+                                            </Border>
+                                            <Border Classes="Card" Margin="4,0,0,0">
+                                                <StackPanel>
+                                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                                        <ui:SymbolIcon Symbol="Ram20" FontSize="20" Margin="0,0,8,0" />
+                                                        <TextBlock Text="Memory" FontWeight="SemiBold" FontSize="15" />
+                                                    </StackPanel>
+                                                    <TextBlock Text="{Binding MemHeadline}" FontSize="22" FontWeight="SemiBold" />
+                                                    <ProgressBar Value="{Binding MemUsedPercent, Mode=OneWay}" Maximum="100" Height="8" Margin="0,6,0,4">
+                                                        <ProgressBar.Foreground>
+                                                            <MultiBinding Converter="{StaticResource Rules}" ConverterParameter="|0:True=#E5534B">
+                                                                <Binding Path="MemIsCritical" />
+                                                            </MultiBinding>
+                                                        </ProgressBar.Foreground>
+                                                    </ProgressBar>
+                                                    <TextBlock Text="{Binding MemText}" Classes="Hint" />
+                                                    <TextBlock Text="{Binding SwapText}" Classes="Hint" Margin="0,8,0,2" />
+                                                    <ProgressBar Value="{Binding SwapUsedPercent, Mode=OneWay}" Maximum="100" Height="4"
+                                                        IsVisible="{Binding HasSwap, Converter={StaticResource VisibleWhen}}" />
+                                                </StackPanel>
+                                            </Border>
+                                        </UniformGrid>
+                                        <Border Classes="Card">
+                                            <StackPanel>
+                                                <DockPanel Margin="0,0,0,10">
+                                                    <TextBlock DockPanel.Dock="Right" Text="{Binding DiskSummary}" Classes="Hint"
+                                                        VerticalAlignment="Center" />
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <ui:SymbolIcon Symbol="HardDrive20" FontSize="20" Margin="0,0,8,0" />
+                                                        <TextBlock Text="Storage" FontWeight="SemiBold" FontSize="15" />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                                <ItemsControl ItemsSource="{Binding Disks}">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <Grid Margin="0,0,0,12">
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="*" />
+                                                                    <ColumnDefinition Width="Auto" />
+                                                                </Grid.ColumnDefinitions>
+                                                                <StackPanel>
+                                                                    <TextBlock>
+                                                                        <Run Text="{Binding Mount, Mode=OneWay}" FontWeight="SemiBold" />
+                                                                        <Run Text="  " />
+                                                                        <Run Text="{Binding Device, Mode=OneWay}"
+                                                                            Foreground="{DynamicResource TextFillColorTertiaryBrush}" FontSize="11" />
+                                                                    </TextBlock>
+                                                                    <ProgressBar x:Name="Bar" Value="{Binding UsedPercent, Mode=OneWay}" Maximum="100"
+                                                                        Height="8" Margin="0,4,0,3">
+                                                                        <ProgressBar.Foreground>
+                                                                            <MultiBinding Converter="{StaticResource Rules}"
+                                                                                ConverterParameter="|0:True=#D29922|1:True=#E5534B">
+                                                                                <Binding Path="IsWarning" />
+                                                                                <Binding Path="IsCritical" />
+                                                                            </MultiBinding>
+                                                                        </ProgressBar.Foreground>
+                                                                    </ProgressBar>
+                                                                    <TextBlock Text="{Binding Text}" Classes="Hint" />
+                                                                </StackPanel>
+                                                                <TextBlock x:Name="Pct" Grid.Column="1" Text="{Binding PercentText}" FontSize="18"
+                                                                    FontWeight="SemiBold" Margin="16,0,0,0" VerticalAlignment="Center" MinWidth="48"
+                                                                    TextAlignment="Right">
+                                                                    <TextBlock.Foreground>
+                                                                        <MultiBinding Converter="{StaticResource Rules}"
+                                                                            ConverterParameter="|0:True=#E5534B">
+                                                                            <Binding Path="IsCritical" />
+                                                                        </MultiBinding>
+                                                                    </TextBlock.Foreground>
+                                                                </TextBlock>
+                                                            </Grid>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </StackPanel>
+                                        </Border>
+                                    </StackPanel>
+                                </ScrollViewer>
+                            </Grid>
+                        </DockPanel>
+                    </TabItem>
+                    <TabItem Header="Software">
+                        <local:SoftwareView DataContext="{Binding SelectedHost.Software}" />
+                    </TabItem>
+                    <TabItem Header="Updates">
+                        <local:UpdatesView DataContext="{Binding SelectedHost.Updates}" />
+                    </TabItem>
+                    <TabItem Header="Services">
+                        <local:ServicesView DataContext="{Binding SelectedHost.Services}" />
+                    </TabItem>
+                    <TabItem Header="Ports">
+                        <local:PortsView DataContext="{Binding SelectedHost.Ports}" />
+                    </TabItem>
+                    <TabItem Header="Commands">
+                        <local:CommandsView DataContext="{Binding SelectedHost.Commands}" />
+                    </TabItem>
+                    <TabItem Header="Logs">
+                        <local:LogsView DataContext="{Binding SelectedHost.Logs}" />
+                    </TabItem>
+                </TabControl>
+            </DockPanel>
+        </Grid>
+    </Grid>
+</UserControl>

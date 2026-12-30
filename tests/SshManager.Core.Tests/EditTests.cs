@@ -95,7 +95,7 @@ public class EditTests
     {
         var doc = SshConfigDocument.Parse("");
         doc.AddHost("a").Set("HostName", "x", doc.NewLine);
-        Assert.Equal("Host a\r\n    HostName x\r\n", doc.ToText());
+        Assert.Equal($"Host a{Environment.NewLine}    HostName x{Environment.NewLine}", doc.ToText()); // a new file gets the system's own line ends
     }
 
     [Fact]

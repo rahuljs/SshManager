@@ -86,7 +86,7 @@ public sealed partial class HostItemViewModel : ObservableObject
     public bool HasSavedPassword => CanConnect && SshManager.Core.Tools.CredentialStore.Exists(Alias);
 
     public string LoginText => HasSavedPassword
-        ? "Saved password (Windows Credential Manager). Key login is still tried first."
+        ? $"Saved password ({SshManager.Core.Tools.Platform.PasswordStore}). Key login is still tried first."
         : "Key or ssh-agent. If this server asks for a password, set up key login or save the password.";
 
     /// <summary>Folder Connect opens in. Kept in SSH Manager's state, not the ssh config (a RemoteCommand there would break scp/sftp and the checks).</summary>

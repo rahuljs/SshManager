@@ -1,0 +1,170 @@
+<UserControl x:Class="SshManager.App.Pages.DashboardPage" x:Name="Root" xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:ui="using:SshManager.App.Controls" xmlns:vm="using:SshManager.App.ViewModels"
+    xmlns:core="using:SshManager.Core.Remote" xmlns:local="using:SshManager.App.Pages" xmlns:edit="using:AvaloniaEdit">
+    <DockPanel Margin="4,0,0,0">
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+            <ui:Button DockPanel.Dock="Left" Appearance="Primary" Icon="HeartPulse24" Content="Check all hosts" Command="{Binding CheckAllCommand}"
+                Margin="0,0,6,0"
+                ToolTip.Tip="One short read-only ssh call per host (4 at a time): uptime, CPU, memory, fullest disk, failed services, pending updates" />
+            <ui:Button DockPanel.Dock="Left" Icon="Dismiss24" Content="Stop" Command="{Binding CancelCommand}" Margin="0,0,10,0"
+                IsVisible="{Binding IsBusy, Converter={StaticResource VisibleWhen}}" />
+            <TextBlock DockPanel.Dock="Left" Classes="Hint" VerticalAlignment="Center" Margin="0,0,10,0"
+                IsVisible="{Binding IsBusy, Converter={StaticResource VisibleWhen}}">
+                <Run Text="{Binding Progress, Mode=OneWay}" />
+                <Run Text=" / " />
+                <Run Text="{Binding Total, Mode=OneWay}" />
+            </TextBlock>
+            <CheckBox DockPanel.Dock="Right" Content="★ Favourites only" IsChecked="{Binding FavoritesOnly}" VerticalAlignment="Center"
+                Margin="10,0,0,0" ToolTip.Tip="Show and check only the hosts you starred in the Hosts list — e.g. one main connection per server" />
+            <TextBlock Text="{Binding Summary}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+        </DockPanel>
+        <Border DockPanel.Dock="Top" Margin="0,0,0,10" Padding="14,10" CornerRadius="8"
+            Background="{DynamicResource SystemFillColorAttentionBackgroundBrush}"
+            IsVisible="{Binding NoFavorites, Converter={StaticResource VisibleWhen}}">
+            <TextBlock TextWrapping="Wrap"
+                Text="No favourites yet. In the Hosts list, star the main connection for each server (the star on the host, or right-click ▸ Favourite on/off), then come back here." />
+        </Border>
+        <TextBlock DockPanel.Dock="Top" Classes="Hint" Margin="2,0,0,10" TextWrapping="Wrap"
+            Text="Worst first. Hosts that need a password or are offline show as unreachable. Click a card to open the host, or the refresh button to check just that one." />
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <ui:ViewItems View="{Binding View}">
+                <ui:ViewItems.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel />
+                    </ItemsPanelTemplate>
+                </ui:ViewItems.ItemsPanel>
+                <ui:ViewItems.ItemTemplate>
+                    <DataTemplate DataType="vm:DashboardRow">
+                        <Border x:Name="Card" Classes="Card" Width="320" Margin="0,0,10,10" Padding="14,12" BorderThickness="0,0,0,0" Cursor="Hand"
+                            PointerReleased="Card_PointerReleased">
+                            <Grid>
+                                <Border x:Name="Stripe" Width="4" HorizontalAlignment="Left" Margin="-14,-12,0,-12" CornerRadius="4,0,0,4">
+                                    <Border.Background>
+                                        <MultiBinding Converter="{StaticResource Rules}"
+                                            ConverterParameter="#8B949E|0:Ok=#2EA043|0:Info=#2EA043|0:Warning=#D29922|0:Critical=#DA3633|0:Unreachable=#6E7681">
+                                            <Binding Path="Status" />
+                                        </MultiBinding>
+                                    </Border.Background>
+                                </Border>
+                                <StackPanel>
+                                    <DockPanel>
+                                        <ui:Button DockPanel.Dock="Right" Icon="ArrowClockwise24" Appearance="Transparent" Padding="5"
+                                            ToolTip.Tip="Check this host" Command="{Binding $parent[UserControl].DataContext.CheckOneCommand}"
+                                            CommandParameter="{Binding}" />
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Alias}" FontWeight="SemiBold" FontSize="15" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding Subtitle}" Classes="Hint" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                        <Ellipse x:Name="Dot" Width="9" Height="9" Margin="0,0,7,0" VerticalAlignment="Center">
+                                            <Ellipse.Fill>
+                                                <MultiBinding Converter="{StaticResource Rules}"
+                                                    ConverterParameter="#8B949E|0:Ok=#2EA043|0:Info=#2EA043|0:Warning=#D29922|0:Critical=#DA3633|0:Unreachable=#6E7681">
+                                                    <Binding Path="Status" />
+                                                </MultiBinding>
+                                            </Ellipse.Fill>
+                                        </Ellipse>
+                                        <TextBlock x:Name="StatusLabel" Text="{Binding StatusText}" FontWeight="SemiBold">
+                                            <TextBlock.Foreground>
+                                                <MultiBinding Converter="{StaticResource Rules}" ConverterParameter="|0:Critical=#DA3633">
+                                                    <Binding Path="Status" />
+                                                </MultiBinding>
+                                            </TextBlock.Foreground>
+                                        </TextBlock>
+                                        <TextBlock Text="{Binding CheckedText}" Classes="Hint" Margin="10,0,0,0" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                    <ProgressBar IsIndeterminate="True" Height="2" Margin="0,6,0,0" x:Name="Busy">
+                                        <ProgressBar.IsVisible>
+                                            <MultiBinding Converter="{StaticResource Rules}" ConverterParameter="False|0:Checking=True">
+                                                <Binding Path="Status" />
+                                            </MultiBinding>
+                                        </ProgressBar.IsVisible>
+                                    </ProgressBar>
+                                    <Grid Margin="0,10,0,0" IsVisible="{Binding HasHealth, Converter={StaticResource VisibleWhen}}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="12" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="8" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+                                        <StackPanel>
+                                            <TextBlock Classes="Hint" Text="CPU" />
+                                            <TextBlock Text="{Binding CpuText}" FontSize="12" TextTrimming="CharacterEllipsis" />
+                                            <ProgressBar Classes="Meter" Value="{Binding CpuPercent, Mode=OneWay}" Maximum="100" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2">
+                                            <TextBlock Classes="Hint" Text="MEMORY" />
+                                            <TextBlock Text="{Binding MemoryText}" FontSize="12" TextTrimming="CharacterEllipsis" />
+                                            <ProgressBar Classes="Meter" Value="{Binding MemoryPercent, Mode=OneWay}" Maximum="100" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Row="2">
+                                            <TextBlock Classes="Hint" Text="FULLEST DISK" />
+                                            <TextBlock Text="{Binding DiskText}" FontSize="12" TextTrimming="CharacterEllipsis"
+                                                ToolTip.Tip="{Binding DiskText}" />
+                                            <ProgressBar Classes="Meter" Value="{Binding DiskPercent, Mode=OneWay}" Maximum="100" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Row="2" Grid.Column="2">
+                                            <TextBlock Classes="Hint" Text="UPTIME · UPDATES" />
+                                            <TextBlock FontSize="12" TextTrimming="CharacterEllipsis">
+                                                <Run Text="{Binding UptimeText, Mode=OneWay}" />
+                                                <Run Text=" · " />
+                                                <Run Text="{Binding UpdatesText, Mode=OneWay}" />
+                                            </TextBlock>
+                                        </StackPanel>
+                                    </Grid>
+                                    <ItemsControl ItemsSource="{Binding Issues}" Margin="0,8,0,0">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate DataType="core:HealthIssue">
+                                                <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                                                    <ui:SymbolIcon x:Name="Icon" FontSize="13" Margin="0,0,6,0">
+                                                        <ui:SymbolIcon.Symbol>
+                                                            <MultiBinding Converter="{StaticResource Rules}"
+                                                                ConverterParameter="Info16|0:Warning=Warning16|0:Critical=ErrorCircle16">
+                                                                <Binding Path="Level" />
+                                                            </MultiBinding>
+                                                        </ui:SymbolIcon.Symbol>
+                                                        <ui:SymbolIcon.Foreground>
+                                                            <MultiBinding Converter="{StaticResource Rules}"
+                                                                ConverterParameter="|0:Warning=#D29922|0:Critical=#DA3633">
+                                                                <Binding Path="Level" />
+                                                            </MultiBinding>
+                                                        </ui:SymbolIcon.Foreground>
+                                                        <ui:SymbolIcon.Opacity>
+                                                            <MultiBinding Converter="{StaticResource Rules}"
+                                                                ConverterParameter="0.7|0:Warning=1|0:Critical=1">
+                                                                <Binding Path="Level" />
+                                                            </MultiBinding>
+                                                        </ui:SymbolIcon.Opacity>
+                                                    </ui:SymbolIcon>
+                                                    <TextBlock x:Name="Text" Text="{Binding Text}" TextWrapping="Wrap" MaxWidth="270" FontSize="12">
+                                                        <TextBlock.FontWeight>
+                                                            <MultiBinding Converter="{StaticResource Rules}" ConverterParameter="|0:Critical=SemiBold">
+                                                                <Binding Path="Level" />
+                                                            </MultiBinding>
+                                                        </TextBlock.FontWeight>
+                                                    </TextBlock>
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <TextBlock Text="{Binding Error}" Classes="Hint" TextWrapping="Wrap" Margin="0,6,0,0" MaxHeight="60"
+                                        IsVisible="{Binding Error, Converter={StaticResource VisibleWhen}}" />
+                                </StackPanel>
+                            </Grid>
+                            <Border.Opacity>
+                                <MultiBinding Converter="{StaticResource Rules}" ConverterParameter="|0:Unreachable=0.8">
+                                    <Binding Path="Status" />
+                                </MultiBinding>
+                            </Border.Opacity>
+                        </Border>
+                    </DataTemplate>
+                </ui:ViewItems.ItemTemplate>
+            </ui:ViewItems>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

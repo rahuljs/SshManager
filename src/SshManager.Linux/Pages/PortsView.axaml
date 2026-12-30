@@ -1,0 +1,92 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:ui="using:SshManager.App.Controls" xmlns:vm="using:SshManager.App.ViewModels" x:Class="SshManager.App.Pages.PortsView">
+    <DockPanel Margin="0,8,0,0">
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+            <ui:Button DockPanel.Dock="Left" Appearance="Primary" Icon="PlugConnected24" Content="Check listening ports" Command="{Binding CheckListeningCommand}" IsEnabled="{Binding IsBusy, Converter={StaticResource Invert}}" Margin="0,0,6,0" ToolTip.Tip="Ask the server which ports it listens on (ss / netstat / Get-NetTCPConnection)"/>
+            <ui:Button DockPanel.Dock="Left" Icon="Globe24" Content="Test from this PC" Command="{Binding TestFromHereCommand}" IsEnabled="{Binding IsBusy, Converter={StaticResource Invert}}" ToolTip.Tip="Try a TCP connection from this PC to common ports and to every port the server listens on"/>
+            <TextBlock Text="{Binding Summary}" VerticalAlignment="Center" Margin="12,0,0,0" TextTrimming="CharacterEllipsis" Classes="Hint"/>
+        </DockPanel>
+
+        <ProgressBar DockPanel.Dock="Top" IsIndeterminate="True" Height="3" Margin="0,0,0,8" IsVisible="{Binding IsBusy, Converter={StaticResource VisibleWhen}}"/>
+
+        <Border DockPanel.Dock="Top" Margin="0,0,0,8" Padding="14,10" CornerRadius="8" Background="{DynamicResource SystemFillColorCriticalBackgroundBrush}" IsVisible="{Binding Error, Converter={StaticResource VisibleWhen}}">
+            <TextBlock Text="{Binding Error}" TextWrapping="Wrap"/>
+        </Border>
+
+        <TextBlock DockPanel.Dock="Top" Text="{Binding Note}" TextWrapping="Wrap" Margin="2,0,0,8" Classes="Hint" IsVisible="{Binding Note, Converter={StaticResource VisibleWhen}}"/>
+
+        <Grid>
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding HasResults, Converter={StaticResource VisibleWhen}, ConverterParameter=invert}">
+                <ui:SymbolIcon Symbol="PlugConnected24" FontSize="40" HorizontalAlignment="Center" Opacity="0.6"/>
+                <TextBlock Text="No port check yet" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,8,0,4"/>
+                <TextBlock HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="460" Text="Check listening ports shows what runs on the server. Test from this PC shows what the internet (your network) can actually reach — the firewall view." Classes="Hint"/>
+            </StackPanel>
+
+            <Border Padding="0" Classes="Card" IsVisible="{Binding HasResults, Converter={StaticResource VisibleWhen}}">
+                <DockPanel Grid.IsSharedSizeScope="True">
+                    <!-- Header -->
+                    <Grid DockPanel.Dock="Top" Margin="14,10,14,6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition SharedSizeGroup="Port" Width="70"/>
+                            <ColumnDefinition SharedSizeGroup="Proto" Width="56"/>
+                            <ColumnDefinition SharedSizeGroup="Service" Width="120"/>
+                            <ColumnDefinition SharedSizeGroup="Process" Width="110"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition SharedSizeGroup="Exposure" Width="125"/>
+                            <ColumnDefinition SharedSizeGroup="Reach" Width="110"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="PORT" FontWeight="SemiBold" Classes="Hint"/>
+                        <TextBlock Grid.Column="1" Text="TYPE" FontWeight="SemiBold" Classes="Hint"/>
+                        <TextBlock Grid.Column="2" Text="SERVICE" FontWeight="SemiBold" Classes="Hint"/>
+                        <TextBlock Grid.Column="3" Text="PROCESS" FontWeight="SemiBold" Classes="Hint"/>
+                        <TextBlock Grid.Column="4" Text="LISTENING ON" FontWeight="SemiBold" Classes="Hint"/>
+                        <TextBlock Grid.Column="5" Text="REACHABLE FROM" FontWeight="SemiBold" Classes="Hint"/>
+                        <TextBlock Grid.Column="6" Text="FROM THIS PC" FontWeight="SemiBold" Classes="Hint"/>
+                    </Grid>
+                    <Separator DockPanel.Dock="Top" Margin="0"/>
+
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <ItemsControl ItemsSource="{Binding Rows}" Margin="0,0,0,6">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="vm:PortRow">
+                                    <Border x:Name="Row" Padding="14,7" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
+                                        <StackPanel>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition SharedSizeGroup="Port" Width="70"/>
+                                                    <ColumnDefinition SharedSizeGroup="Proto" Width="56"/>
+                                                    <ColumnDefinition SharedSizeGroup="Service" Width="120"/>
+                                                    <ColumnDefinition SharedSizeGroup="Process" Width="110"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition SharedSizeGroup="Exposure" Width="125"/>
+                                                    <ColumnDefinition SharedSizeGroup="Reach" Width="110"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="{Binding Port}" FontWeight="SemiBold" FontFamily="{StaticResource Mono}" FontSize="14"/>
+                                                <TextBlock Grid.Column="1" Text="{Binding ProtocolText}" VerticalAlignment="Center" Classes="Hint"/>
+                                                <TextBlock Grid.Column="2" Text="{Binding Service}" TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock Grid.Column="3" Text="{Binding Process}" TextTrimming="CharacterEllipsis" FontFamily="{StaticResource Mono}" FontSize="12" VerticalAlignment="Center"/>
+                                                <TextBlock Grid.Column="4" Text="{Binding Addresses}" TextTrimming="CharacterEllipsis" FontFamily="{StaticResource Mono}" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" ToolTip.Tip="{Binding Addresses}"/>
+                                                <Border x:Name="ExposureBadge" Grid.Column="5" HorizontalAlignment="Left" Padding="7,1" CornerRadius="4">
+                                                    <TextBlock Text="{Binding ExposureText}" FontSize="11"/>
+                                                <Border.Background><MultiBinding Converter="{StaticResource Rules}" ConverterParameter="$ControlFillColorTertiaryBrush|0:This server only=$SystemFillColorSuccessBackgroundBrush"><Binding Path="ExposureText"/></MultiBinding></Border.Background></Border>
+                                                <StackPanel Grid.Column="6" Orientation="Horizontal">
+                                                    <Ellipse x:Name="ReachDot" Width="8" Height="8" Margin="0,0,6,0" VerticalAlignment="Center"><Ellipse.Fill><MultiBinding Converter="{StaticResource Rules}" ConverterParameter="Transparent|0:True=#2EA043|0:False=#8B949E"><Binding Path="Reachable"/></MultiBinding></Ellipse.Fill></Ellipse>
+                                                    <TextBlock x:Name="ReachText" Text="{Binding ReachableText}" VerticalAlignment="Center"><TextBlock.FontWeight><MultiBinding Converter="{StaticResource Rules}" ConverterParameter="Normal|0:True=SemiBold"><Binding Path="Reachable"/></MultiBinding></TextBlock.FontWeight><TextBlock.Foreground><MultiBinding Converter="{StaticResource Rules}" ConverterParameter="|0:False=$TextFillColorSecondaryBrush"><Binding Path="Reachable"/></MultiBinding></TextBlock.Foreground></TextBlock>
+                                                    <ui:Button Content="Open RDP" Icon="Desktop24" Padding="8,2" Margin="8,-2,0,-2" FontSize="12" Command="{Binding $parent[UserControl].DataContext.OpenRdpCommand}" CommandParameter="{Binding}" IsVisible="{Binding CanOpenRdp, Converter={StaticResource VisibleWhen}}" ToolTip.Tip="Open Windows Remote Desktop to this server; you sign in there"/>
+                                                </StackPanel>
+                                            </Grid>
+                                            <StackPanel Orientation="Horizontal" Margin="0,4,0,0" IsVisible="{Binding Risk, Converter={StaticResource VisibleWhen}}">
+                                                <ui:SymbolIcon Symbol="Warning24" FontSize="14" Foreground="#D29922" Margin="0,0,6,0"/>
+                                                <TextBlock Text="{Binding Risk}" Foreground="#D29922" TextWrapping="Wrap"/>
+                                            </StackPanel>
+                                        </StackPanel>
+                                    <Border.Opacity><MultiBinding Converter="{StaticResource Rules}" ConverterParameter="1|0:False=0.85"><Binding Path="IsListed"/></MultiBinding></Border.Opacity></Border>
+                                    
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </DockPanel>
+</UserControl>

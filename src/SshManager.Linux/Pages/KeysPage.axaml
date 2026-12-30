@@ -1,0 +1,86 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:ui="using:SshManager.App.Controls" xmlns:vm="using:SshManager.App.ViewModels" x:Class="SshManager.App.Pages.KeysPage" Loaded="Page_Loaded">
+    
+
+    <DockPanel>
+        <DockPanel DockPanel.Dock="Top" Margin="4,0,0,12">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <ui:Button Appearance="Primary" Icon="Add24" Content="Generate key" Command="{Binding GenerateCommand}" Margin="0,0,6,0"/>
+                <ui:Button Icon="ArrowClockwise24" Content="Refresh" Command="{Binding RefreshCommand}" Margin="0,0,6,0"/>
+                <ui:Button Icon="Folder24" Command="{Binding OpenFolderCommand}" ToolTip.Tip="Open .ssh folder"/>
+            </StackPanel>
+            <StackPanel>
+                <TextBlock Text="Keys" FontSize="24" FontWeight="SemiBold"/>
+                <TextBlock Text="Private keys in your .ssh folder, and which hosts use them." Classes="Hint"/>
+            </StackPanel>
+        </DockPanel>
+
+        <!-- Missing keys -->
+        <Border DockPanel.Dock="Top" Margin="0,0,0,12" Padding="14,10" CornerRadius="8" Background="{DynamicResource SystemFillColorCautionBackgroundBrush}" IsVisible="{Binding HasMissingKeys, Converter={StaticResource VisibleWhen}}">
+            <StackPanel>
+                <TextBlock Text="Hosts point to key files that don't exist" FontWeight="SemiBold"/>
+                <ItemsControl ItemsSource="{Binding MissingKeys}" Margin="0,4,0,0">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="vm:MissingKey">
+                            <TextBlock TextWrapping="Wrap">
+                                <Run Text="{Binding Path, Mode=OneWay}" FontFamily="{StaticResource Mono}"/>
+                                <Run Text=" — used by "/><Run Text="{Binding Hosts, Mode=OneWay}"/>
+                            </TextBlock>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Border>
+
+        <Grid>
+            <ProgressBar IsIndeterminate="True" HorizontalAlignment="Center" VerticalAlignment="Center" Width="120" IsVisible="{Binding IsLoading, Converter={StaticResource VisibleWhen}}"/>
+            <TextBlock Text="No keys yet — use Generate key to create one." FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center" Classes="Hint" IsVisible="{Binding IsEmpty, Converter={StaticResource VisibleWhen}}"/>
+
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <ItemsControl ItemsSource="{Binding Keys}" Margin="0,0,8,8">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="vm:KeyItemViewModel">
+                            <Border Margin="0,0,0,8" Classes="Card">
+                                <DockPanel>
+                                    <!-- actions -->
+                                    <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center" MaxWidth="330" HorizontalAlignment="Right">
+                                        <ui:Button Icon="Copy24" Content="Copy public" Margin="0,0,6,6" Command="{Binding $parent[UserControl].DataContext.CopyPublicKeyCommand}" CommandParameter="{Binding}" IsVisible="{Binding CanUsePublic, Converter={StaticResource VisibleWhen}}"/>
+                                        <ui:Button Icon="CloudArrowUp24" Content="Install on server" Margin="0,0,6,6" Command="{Binding $parent[UserControl].DataContext.InstallOnServerCommand}" CommandParameter="{Binding}" IsVisible="{Binding CanUsePublic, Converter={StaticResource VisibleWhen}}"/>
+                                        <ui:Button Icon="Wrench24" Content="Rebuild .pub" Margin="0,0,6,6" Command="{Binding $parent[UserControl].DataContext.RebuildPublicCommand}" CommandParameter="{Binding}" IsVisible="{Binding MissingPublic, Converter={StaticResource VisibleWhen}}"/>
+                                        <ui:Button Icon="ShieldLock24" Content="Fix permissions" Margin="0,0,6,6" Appearance="Caution" Command="{Binding $parent[UserControl].DataContext.FixPermissionsCommand}" CommandParameter="{Binding}" IsVisible="{Binding HasPermissionProblem, Converter={StaticResource VisibleWhen}}"/>
+                                        <ui:Button Icon="ArrowSwap24" Content="Convert to OpenSSH" Margin="0,0,6,6" Command="{Binding $parent[UserControl].DataContext.ConvertPuttyCommand}" CommandParameter="{Binding}" IsVisible="{Binding IsPutty, Converter={StaticResource VisibleWhen}}"/>
+                                        <ui:Button Icon="Delete24" Margin="0,0,6,6" Command="{Binding $parent[UserControl].DataContext.DeleteKeyCommand}" CommandParameter="{Binding}" ToolTip.Tip="Move to Trash"/>
+                                    </WrapPanel>
+
+                                    <StackPanel>
+                                        <StackPanel Orientation="Horizontal">
+                                            <ui:SymbolIcon Symbol="Key24" FontSize="18" Margin="0,0,8,0"/>
+                                            <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold"/>
+                                        </StackPanel>
+                                        <WrapPanel Margin="0,6,0,0">
+                                            <Border Classes="Badge"><TextBlock Text="{Binding Summary}" FontSize="11"/></Border>
+                                            <Border Classes="Badge" IsVisible="{Binding HasPassphrase, Converter={StaticResource VisibleWhen}}">
+                                                <TextBlock Text="passphrase" FontSize="11"/>
+                                            </Border>
+                                            <Border Background="{DynamicResource SystemFillColorCautionBackgroundBrush}" Classes="Badge" IsVisible="{Binding MissingPublic, Converter={StaticResource VisibleWhen}}">
+                                                <TextBlock Text="no .pub file" FontSize="11"/>
+                                            </Border>
+                                            <Border Classes="Badge" IsVisible="{Binding IsUnused, Converter={StaticResource VisibleWhen}}">
+                                                <TextBlock Text="unused" FontSize="11"/>
+                                            </Border>
+                                            <Border Background="{DynamicResource SystemFillColorCriticalBackgroundBrush}" Classes="Badge" IsVisible="{Binding HasPermissionProblem, Converter={StaticResource VisibleWhen}}" ToolTip.Tip="{Binding PermissionText}">
+                                                <TextBlock Text="others can read it" FontSize="11"/>
+                                            </Border>
+                                        </WrapPanel>
+                                        <TextBlock Text="{Binding Fingerprint}" FontFamily="{StaticResource Mono}" FontSize="12" Margin="0,6,0,0" TextTrimming="CharacterEllipsis" IsVisible="{Binding Fingerprint, Converter={StaticResource VisibleWhen}}"/>
+                                        <TextBlock Text="{Binding Comment}" Classes="Hint" IsVisible="{Binding Comment, Converter={StaticResource VisibleWhen}}"/>
+                                        <TextBlock Text="{Binding UsedByText}" Margin="0,4,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </Grid>
+    </DockPanel>
+</UserControl>

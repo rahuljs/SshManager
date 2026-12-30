@@ -1,0 +1,50 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:ui="using:SshManager.App.Controls" xmlns:vm="using:SshManager.App.ViewModels" x:Class="SshManager.App.Dialogs.ExportView" Width="640">
+    <DockPanel>
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,0,0,0">
+                <TextBlock Text="{Binding CountText}" VerticalAlignment="Center" Margin="0,0,10,0" Classes="Hint"/>
+                <ui:Button Content="Select all" Margin="0,0,6,0" Command="{Binding SelectAllCommand}"/>
+                <ui:Button Content="None" Command="{Binding SelectNoneCommand}"/>
+            </StackPanel>
+            <ui:TextBox AutomationProperties.Name="Search this list" Icon="Search24" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" Watermark="Search"/>
+        </DockPanel>
+        <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+            <RadioButton GroupName="ExportType" IsChecked="{Binding AsConfig, Converter={StaticResource Invert}}" Content="SSH Manager file (.json): hosts and what SSH Manager knows about them"/>
+            <WrapPanel Margin="28,0,0,4" IsEnabled="{Binding AsConfig, Converter={StaticResource Invert}}">
+                <CheckBox IsChecked="{Binding IncludeBasics}" Content="Favourites, device types, start folders, sites" Margin="0,0,12,0"/>
+                <CheckBox IsChecked="{Binding IncludeCommands}" Content="Saved commands" Margin="0,0,12,0"/>
+                <CheckBox IsChecked="{Binding IncludeTunnels}" Content="Tunnels"/>
+            </WrapPanel>
+            <RadioButton GroupName="ExportType" IsChecked="{Binding AsConfig}" Content="Plain ssh config: hosts and groups only, works with any ssh program"/>
+            <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,8,0,0" Text="Passwords and private keys are never exported. The file does contain server addresses and usernames, and any saved commands as you typed them, so share it only with people you trust." Classes="Hint"/>
+            <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0" MaxHeight="52" TextTrimming="CharacterEllipsis" Text="{Binding KeyFilesText}" Classes="Hint" ToolTip.Tip="{Binding KeyFilesText}" IsVisible="{Binding KeyFilesText, Converter={StaticResource VisibleWhen}}"/>
+        </StackPanel>
+        <Border BorderThickness="1" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" CornerRadius="6">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Height="300">
+                <ItemsControl ItemsSource="{Binding Groups}" Margin="0,0,0,8">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="vm:TransferGroup">
+                            <StackPanel IsVisible="{Binding IsVisible, Converter={StaticResource VisibleWhen}}">
+                            <CheckBox IsThreeState="False" IsChecked="{Binding IsSelected}" IsEnabled="{Binding CanSelect}" Margin="8,8,0,2" AutomationProperties.Name="{Binding TickName}">
+                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
+                            </CheckBox>
+                                <ItemsControl ItemsSource="{Binding Rows}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="vm:ExportRow">
+                                            <CheckBox IsChecked="{Binding IsSelected}" Margin="28,0,8,0" AutomationProperties.Name="{Binding}" IsVisible="{Binding IsVisible, Converter={StaticResource VisibleWhen}}">
+                                                <TextBlock TextTrimming="CharacterEllipsis">
+                                                    <Run Text="{Binding Title, Mode=OneWay}"/>
+                                                    <Run Text="{Binding Subtitle, Mode=OneWay}" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                                </TextBlock>
+                                            </CheckBox>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </Border>
+    </DockPanel>
+</UserControl>

@@ -5,7 +5,7 @@ using System.Text;
 namespace SshManager.Core.Tools;
 
 /// <summary>
-/// Opt-in saved SSH passwords in Windows Credential Manager (encrypted by Windows for the current
+/// Opt-in saved SSH passwords. On Linux: the login keyring (see SecretService). On Windows: Credential Manager (encrypted by Windows for the current
 /// user, visible under Control Panel ▸ Credential Manager ▸ Windows Credentials as "SshManager:ssh/&lt;alias&gt;").
 /// The app never writes a password anywhere else: not to the ssh config, state.json, logs or command lines.
 /// </summary>
@@ -16,12 +16,18 @@ public static class CredentialStore
     /// <summary>Lets tests use their own target names so they never touch real entries.</summary>
     public static string TargetFor(string alias, string prefix = Prefix) => prefix + alias.Trim().ToLowerInvariant();
 
-    public static bool Exists(string alias, string prefix = Prefix) => Read(alias, prefix) is not null;
+    public static bool Exists(string alias, string prefix = Prefix) 
+        => OperatingSystem.IsWindows() ? Read(alias, prefix) is not null : SavedPasswordIndex.Default.Contains(TargetFor(alias, prefix));
 
     public static void Save(string alias, string password, string prefix = Prefix)
     {
-        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("Saved passwords need Windows Credential Manager.");
         if (string.IsNullOrEmpty(password)) throw new ArgumentException("Password is empty.", nameof(password));
+        if (!OperatingSystem.IsWindows())
+        {
+            SecretService.Store(TargetFor(alias, prefix), "SSH Manager: " + alias.Trim(), password);
+            SavedPasswordIndex.Default.Add(TargetFor(alias, prefix));
+            return;
+        }
         var blob = Encoding.Unicode.GetBytes(password);
         var blobPtr = Marshal.AllocCoTaskMem(blob.Length);
         try
@@ -50,7 +56,7 @@ public static class CredentialStore
 
     public static string? Read(string alias, string prefix = Prefix)
     {
-        if (!OperatingSystem.IsWindows()) return null;
+        if (!OperatingSystem.IsWindows()) return Exists(alias, prefix) ? SecretService.Lookup(TargetFor(alias, prefix)) : null;
         if (!CredRead(TargetFor(alias, prefix), CRED_TYPE_GENERIC, 0, out var ptr)) return null;
         try
         {
@@ -65,7 +71,13 @@ public static class CredentialStore
     }
 
     public static bool Delete(string alias, string prefix = Prefix)
-        => OperatingSystem.IsWindows() && CredDelete(TargetFor(alias, prefix), CRED_TYPE_GENERIC, 0);
+    {
+        if (OperatingSystem.IsWindows()) return CredDelete(TargetFor(alias, prefix), CRED_TYPE_GENERIC, 0);
+        if (!Exists(alias, prefix)) return false;
+        SecretService.Clear(TargetFor(alias, prefix));
+        SavedPasswordIndex.Default.Remove(TargetFor(alias, prefix));
+        return true;
+    }
 
     /// <summary>Moves a saved password when a host is renamed.</summary>
     public static void Rename(string oldAlias, string newAlias, string prefix = Prefix)

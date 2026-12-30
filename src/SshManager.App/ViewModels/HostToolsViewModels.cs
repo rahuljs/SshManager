@@ -139,11 +139,11 @@ public sealed partial class PortsViewModel(HostItemViewModel host, HostsViewMode
         var address = row.Port == 3389 ? host : $"{host}:{row.Port}";
         try
         {
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("mstsc.exe") { ArgumentList = { "/v:" + address }, UseShellExecute = false });
+            SshManager.Core.Tools.Platform.OpenRemoteDesktop(address);
         }
         catch (Exception ex)
         {
-            Error = "Could not start Remote Desktop (mstsc): " + ex.Message;
+            Error = "Could not start Remote Desktop: " + ex.Message;
         }
     }
 

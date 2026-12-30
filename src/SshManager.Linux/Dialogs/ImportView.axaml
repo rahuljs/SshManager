@@ -1,0 +1,79 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:ui="using:SshManager.App.Controls" xmlns:vm="using:SshManager.App.ViewModels" xmlns:diff="using:SshManager.Core.Diff" x:Class="SshManager.App.Dialogs.ImportView" Width="760">
+    <DockPanel>
+        <TextBlock DockPanel.Dock="Top" Text="{Binding NotesText}" TextWrapping="Wrap" Margin="0,0,0,8" IsVisible="{Binding NotesText, Converter={StaticResource VisibleWhen}}"/>
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,0,0,0">
+                <TextBlock Text="{Binding CountText}" VerticalAlignment="Center" Margin="0,0,10,0" Classes="Hint"/>
+                <ui:Button Content="Select all" Margin="0,0,6,0" Command="{Binding SelectAllCommand}"/>
+                <ui:Button Content="None" Command="{Binding SelectNoneCommand}"/>
+            </StackPanel>
+            <ui:TextBox AutomationProperties.Name="Search this list" Icon="Search24" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" Watermark="Search"/>
+        </DockPanel>
+        <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+            <CheckBox IsChecked="{Binding WithExtras}" Content="Also import favourites, start folders, sites, saved commands and tunnels" IsVisible="{Binding HasExtras, Converter={StaticResource VisibleWhen}}"/>
+            <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0" Text="Select all ticks only new hosts with nothing to check. Your ssh config is not written until you press Save, and Undo takes the whole import back. Imported commands always ask before running." Classes="Hint"/>
+        </StackPanel>
+        <Border BorderThickness="1" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" CornerRadius="6">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Height="400">
+                <ItemsControl ItemsSource="{Binding Groups}" Margin="0,0,0,8">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="vm:TransferGroup">
+                            <StackPanel IsVisible="{Binding IsVisible, Converter={StaticResource VisibleWhen}}">
+                            <CheckBox IsThreeState="False" IsChecked="{Binding IsSelected}" IsEnabled="{Binding CanSelect}" Margin="8,8,0,2" AutomationProperties.Name="{Binding TickName}">
+                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
+                            </CheckBox>
+                                <ItemsControl ItemsSource="{Binding Rows}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="vm:ImportRow">
+                                            <StackPanel Margin="28,0,12,6" IsVisible="{Binding IsVisible, Converter={StaticResource VisibleWhen}}">
+                                                <DockPanel>
+                                                    <TextBlock DockPanel.Dock="Right" Text="{Binding StatusText}" FontSize="12" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                                                    <CheckBox IsChecked="{Binding IsSelected}" IsEnabled="{Binding CanSelect}" AutomationProperties.Name="{Binding}">
+                                                        <TextBlock TextTrimming="CharacterEllipsis">
+                                                            <Run Text="{Binding Title, Mode=OneWay}"/>
+                                                            <Run Text="{Binding Subtitle, Mode=OneWay}" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                                        </TextBlock>
+                                                    </CheckBox>
+                                                </DockPanel>
+                                                <StackPanel Margin="28,0,0,0">
+                                                    <TextBlock Text="{Binding ExtrasText}" TextWrapping="Wrap" Classes="Hint" IsVisible="{Binding ExtrasText, Converter={StaticResource VisibleWhen}}"/>
+                                                    <TextBlock Text="{Binding Notes}" TextWrapping="Wrap" Classes="FieldWarning" IsVisible="{Binding Notes, Converter={StaticResource VisibleWhen}}"/>
+                                                    <StackPanel IsVisible="{Binding RiskText, Converter={StaticResource VisibleWhen}}">
+                                                        <TextBlock TextWrapping="Wrap" Text="Can run a program on this PC or contact another computer. Tick it only if you know these lines:" Classes="FieldError" IsVisible="True"/>
+                                                        <TextBlock Text="{Binding RiskText}" FontFamily="{StaticResource Mono}" FontSize="12" TextWrapping="Wrap"/>
+                                                    </StackPanel>
+                                                    <StackPanel Margin="0,4,0,0" IsVisible="{Binding IsNameTaken, Converter={StaticResource VisibleWhen}}">
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <ComboBox SelectedIndex="{Binding Choice}" Width="210" AutomationProperties.Name="What to do with this host">
+                                                                <ComboBoxItem Content="Skip"/>
+                                                                <ComboBoxItem Content="Import with a new name" IsEnabled="{Binding CanRename}"/>
+                                                                <ComboBoxItem Content="Replace mine"/>
+                                                            </ComboBox>
+                                                            <ui:TextBox Width="220" Margin="8,0,0,0" AutomationProperties.Name="New name" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" IsVisible="{Binding IsRenaming, Converter={StaticResource VisibleWhen}}"/>
+                                                        </StackPanel>
+                                                        <Expander Header="See differences (red is yours, green is in the file)" Margin="0,4,0,0">
+                                                            <ItemsControl ItemsSource="{Binding Differences}">
+                                                                <ItemsControl.ItemTemplate>
+                                                                    <DataTemplate DataType="diff:DiffLine">
+                                                                        <Border x:Name="Row" Padding="8,1">
+                                                                            <TextBlock FontFamily="{StaticResource Mono}" TextWrapping="Wrap"><Run Text="{Binding Prefix, Mode=OneWay}"/><Run Text=" "/><Run Text="{Binding Text, Mode=OneWay}"/></TextBlock>
+                                                                        <Border.Background><MultiBinding Converter="{StaticResource Rules}" ConverterParameter="|0:Added=#332EA043|0:Removed=#33E5534B"><Binding Path="Kind"/></MultiBinding></Border.Background></Border>
+                                                                        
+                                                                    </DataTemplate>
+                                                                </ItemsControl.ItemTemplate>
+                                                            </ItemsControl>
+                                                        </Expander>
+                                                    </StackPanel>
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </Border>
+    </DockPanel>
+</UserControl>

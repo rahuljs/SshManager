@@ -1,0 +1,52 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:ui="using:SshManager.App.Controls" xmlns:svc="using:SshManager.App.Services" x:Class="SshManager.App.Pages.TunnelsPage">
+    <DockPanel>
+        <DockPanel DockPanel.Dock="Top" Margin="4,0,0,12">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <ui:Button Appearance="Primary" Icon="Add24" Content="New tunnel" Command="{Binding AddTunnelCommand}" Margin="0,0,6,0"/>
+                <ui:Button Icon="Stop24" Content="Stop all" Command="{Binding StopAllCommand}"/>
+            </StackPanel>
+            <StackPanel>
+                <TextBlock Text="Tunnels" FontSize="24" FontWeight="SemiBold"/>
+                <TextBlock Text="Port forwards run in the background while SSH Manager is open. Hosts with LocalForward/RemoteForward/DynamicForward lines appear here automatically." Classes="Hint"/>
+            </StackPanel>
+        </DockPanel>
+
+        <Grid>
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding IsEmpty, Converter={StaticResource VisibleWhen}}">
+                <ui:SymbolIcon Symbol="ArrowSwap24" FontSize="40" HorizontalAlignment="Center" Opacity="0.6"/>
+                <TextBlock Text="No tunnels yet" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,8,0,4"/>
+                <TextBlock Text="Add one with New tunnel, or give a host a LocalForward." HorizontalAlignment="Center" Classes="Hint"/>
+            </StackPanel>
+
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <ItemsControl ItemsSource="{Binding Tunnels}" Margin="0,0,8,8">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="svc:TunnelRunner">
+                            <Border Margin="0,0,0,8" Classes="Card">
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <ui:Button Appearance="Primary" Icon="Play24" Content="Start" Margin="0,0,6,0" Command="{Binding $parent[UserControl].DataContext.StartCommand}" CommandParameter="{Binding}" IsVisible="{Binding IsActive, Converter={StaticResource VisibleWhen}, ConverterParameter=invert}"/>
+                                        <ui:Button Icon="Stop24" Content="Stop" Margin="0,0,6,0" Command="{Binding $parent[UserControl].DataContext.StopCommand}" CommandParameter="{Binding}" IsVisible="{Binding IsActive, Converter={StaticResource VisibleWhen}}"/>
+                                        <ui:Button Icon="Delete24" Command="{Binding $parent[UserControl].DataContext.RemoveTunnelCommand}" CommandParameter="{Binding}" ToolTip.Tip="Remove tunnel" IsVisible="{Binding FromConfig, Converter={StaticResource VisibleWhen}, ConverterParameter=invert}"/>
+                                    </StackPanel>
+                                    <StackPanel>
+                                        <StackPanel Orientation="Horizontal">
+                                            <Ellipse Width="10" Height="10" Margin="0,0,8,0" VerticalAlignment="Center" x:Name="Dot"><Ellipse.Fill><MultiBinding Converter="{StaticResource Rules}" ConverterParameter="Gray|0:Running=#2EA043|0:Starting=#D29922|0:Failed=#E5534B"><Binding Path="Status"/></MultiBinding></Ellipse.Fill></Ellipse>
+                                            <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="SemiBold"/>
+                                            <Border Margin="8,0,0,0" Padding="6,1" CornerRadius="4" VerticalAlignment="Center" Background="{DynamicResource ControlFillColorTertiaryBrush}" IsVisible="{Binding FromConfig, Converter={StaticResource VisibleWhen}}">
+                                                <TextBlock Text="from host config" FontSize="11"/>
+                                            </Border>
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding Description}" FontFamily="{StaticResource Mono}" FontSize="12" Margin="18,4,0,0" TextWrapping="Wrap"/>
+                                        <TextBlock Text="{Binding StatusText}" Margin="18,2,0,0" Classes="Hint"/>
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                            
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </Grid>
+    </DockPanel>
+</UserControl>

@@ -41,7 +41,7 @@ public static class ImportPlan
             var alias = Split(name)[0];
             if (hasSavedPassword(alias) &&
                 !(c.Action == ImportAction.Replace && HostImporter.SameLoginTarget(c.Entry.Block, c.Existing!, sshDirectory)))
-                return $"A password is saved in Windows for \"{alias}\", but the file has a different login for it. Import it with a new name, or forget the saved password first.";
+                return $"A password is saved on this PC for \"{alias}\", but the file has a different login for it. Import it with a new name, or forget the saved password first.";
         }
         return null;
     }

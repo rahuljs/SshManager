@@ -1,0 +1,31 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:diff="using:SshManager.Core.Diff" x:Class="SshManager.App.Dialogs.ReviewChangesView" xmlns:ui="using:SshManager.App.Controls">
+    <DockPanel Width="760">
+        <TextBlock DockPanel.Dock="Top" Margin="0,0,0,10" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="These lines will change. A timestamped backup is made before the file is replaced."/>
+        <ScrollViewer MaxHeight="480" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
+            <ItemsControl ItemsSource="{Binding}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel Margin="0,0,0,12">
+                            <TextBlock Text="{Binding FileName}" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                            <Border CornerRadius="6" BorderThickness="1" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
+                                <ItemsControl ItemsSource="{Binding Lines}" Margin="0,4">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="diff:DiffLine">
+                                            <Border x:Name="Row" Padding="8,1">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="{Binding Prefix}" Width="16" FontFamily="{StaticResource Mono}"/>
+                                                    <TextBlock Text="{Binding Text}" FontFamily="{StaticResource Mono}"/>
+                                                </StackPanel>
+                                            <Border.Background><MultiBinding Converter="{StaticResource Rules}" ConverterParameter="|0:Added=#332EA043|0:Removed=#33E5534B"><Binding Path="Kind"/></MultiBinding></Border.Background><Border.Opacity><MultiBinding Converter="{StaticResource Rules}" ConverterParameter="1|0:Gap=0.5"><Binding Path="Kind"/></MultiBinding></Border.Opacity></Border>
+                                            
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </Border>
+                        </StackPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

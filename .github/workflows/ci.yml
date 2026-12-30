@@ -21,3 +21,24 @@ jobs:
         run: dotnet test SshManager.sln -c Release
         env:
           DOTNET_NOLOGO: 1
+
+  linux:
+    runs-on: ubuntu-latest
+    env:
+      DOTNET_NOLOGO: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Test
+        run: dotnet test tests/SshManager.Core.Tests -c Release
+      - name: Build the .deb
+        run: |
+          dotnet publish src/SshManager.Linux -c Release -r linux-x64 --self-contained -o artifacts/publish-linux
+          bash build/deb.sh artifacts/publish-linux 0.0.1 artifacts
+      - name: Install it
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y --no-install-recommends ./artifacts/sshmanager_0.0.1_amd64.deb
+          test -x /usr/bin/sshmanager

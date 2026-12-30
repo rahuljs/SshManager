@@ -43,6 +43,7 @@ public class ImportTests
     [Fact]
     public void Ppk_key_resolves_to_converted_openssh_key_only_if_present()
     {
+        if (!OperatingSystem.IsWindows()) return; // PuTTY import is Windows-only
         var dir = Path.Combine(Path.GetTempPath(), "sshm-ppk-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
         var s = new PuttySession("x", "h", null, 22, @"C:\somewhere\work.ppk");

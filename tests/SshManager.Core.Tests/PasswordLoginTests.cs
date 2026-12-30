@@ -49,7 +49,7 @@ public class AskPassTests
         Assert.Contains("RemoteCommand=none", args);
         Assert.Null(keyEnv);
         Assert.Equal("", cli.TerminalEnvironmentLines("other"));
-        Assert.Contains("set \"SSH_ASKPASS_REQUIRE=force\"", cli.TerminalEnvironmentLines("web1"));
+        Assert.Contains(OperatingSystem.IsWindows() ? "set \"SSH_ASKPASS_REQUIRE=force\"" : "export SSH_ASKPASS_REQUIRE='force'", cli.TerminalEnvironmentLines("web1"));
     }
 }
 
@@ -61,7 +61,7 @@ public class CredentialStoreTests
     [Fact]
     public void Save_read_rename_delete_round_trip()
     {
-        if (!OperatingSystem.IsWindows()) return;
+        if (!OperatingSystem.IsWindows() && Environment.GetEnvironmentVariable("SSHMANAGER_TEST_KEYRING") != "1") return; // Linux: needs an unlocked keyring
         try
         {
             Assert.False(CredentialStore.Exists("Web1", Prefix));
@@ -85,14 +85,15 @@ public class CredentialStoreTests
 
 public class KeyLoginSetupTests
 {
-    private const string Ssh = @"C:\Users\me\.ssh";
+    private static readonly string Ssh = OperatingSystem.IsWindows() ? @"C:\Users\me\.ssh" : "/home/me/.ssh";
+    private static string InSsh(string name) => Path.Combine(Ssh, name);
 
     [Fact]
     public void Uses_the_hosts_existing_key()
     {
-        var files = new HashSet<string> { Ssh + @"\work", Ssh + @"\work.pub" };
+        var files = new HashSet<string> { InSsh("work"), InSsh("work.pub") };
         var c = KeyLoginSetup.Choose("~/.ssh/work", Ssh, files.Contains);
-        Assert.Equal((Ssh + @"\work", false, false), (c.PrivatePath, c.Generate, c.RebuildPublic));
+        Assert.Equal((InSsh("work"), false, false), (c.PrivatePath, c.Generate, c.RebuildPublic));
     }
 
     [Fact]
@@ -109,13 +110,13 @@ public class KeyLoginSetupTests
         var created = KeyLoginSetup.Choose(null, Ssh, _ => false);
         Assert.Equal(("id_ed25519", true), (created.Name, created.Generate));
 
-        var existing = KeyLoginSetup.Choose("", Ssh, p => p == Ssh + @"\id_ed25519");
+        var existing = KeyLoginSetup.Choose("", Ssh, p => p == InSsh("id_ed25519"));
         Assert.Equal((false, true), (existing.Generate, existing.RebuildPublic)); // .pub missing → rebuilt
     }
 
     [Fact]
     public void Missing_key_outside_ssh_folder_is_a_problem_not_a_guess()
-        => Assert.NotNull(KeyLoginSetup.Choose(@"D:\keys\prod.pem", Ssh, _ => false).Problem);
+        => Assert.NotNull(KeyLoginSetup.Choose(OperatingSystem.IsWindows() ? @"D:\keys\prod.pem" : "/mnt/keys/prod.pem", Ssh, _ => false).Problem);
 }
 
 public class LoginProblemTests

@@ -1,0 +1,10 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="SshManager.App.Dialogs.SiteView" Width="440" xmlns:ui="using:SshManager.App.Controls">
+    <StackPanel>
+        <TextBlock Text="Folder on the server" Margin="0,0,0,4"/>
+        <TextBox Text="{Binding Folder, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource Mono}"/>
+        <TextBlock Text="For example /var/www/example.com or ~/public_html" Opacity="0.7" FontSize="12" Margin="0,3,0,10"/>
+        <TextBlock Text="Name (optional)" Margin="0,0,0,4"/>
+        <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}"/>
+        <TextBlock TextWrapping="Wrap" Opacity="0.7" FontSize="12" Margin="0,10,0,0" Text="Only remembered by SSH Manager on this PC. Nothing is created or changed on the server."/>
+    </StackPanel>
+</UserControl>

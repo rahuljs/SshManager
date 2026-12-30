@@ -1,0 +1,101 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:ui="using:SshManager.App.Controls" x:Class="SshManager.App.Pages.SettingsPage">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel MaxWidth="760" HorizontalAlignment="Left" Margin="4,0,12,12">
+            <TextBlock Text="Settings" FontSize="24" FontWeight="SemiBold" Margin="0,0,0,8"/>
+
+            <TextBlock Text="Appearance" Classes="SectionTitle"/>
+            <Border Classes="Card">
+                <DockPanel>
+                    <ComboBox DockPanel.Dock="Right" Width="160" ItemsSource="{Binding Themes}" SelectedItem="{Binding Theme}"/>
+                    <StackPanel>
+                        <TextBlock Text="Theme" FontWeight="SemiBold"/>
+                        <TextBlock Text="System follows your desktop's light/dark setting." Classes="Hint"/>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <TextBlock Text="Saving" Classes="SectionTitle"/>
+            <Border Classes="Card">
+                <DockPanel>
+                    <ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding ReviewBeforeSave}"/>
+                    <StackPanel>
+                        <TextBlock Text="Review changes before saving" FontWeight="SemiBold"/>
+                        <TextBlock Text="Shows exactly which lines will change. A backup is always made either way." Classes="Hint"/>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <TextBlock Text="Tray &amp; startup" Classes="SectionTitle"/>
+            <Border Classes="Card">
+                <StackPanel>
+                    <DockPanel>
+                        <ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding CloseToTray}"/>
+                        <StackPanel>
+                            <TextBlock Text="Keep running in the top bar when closed" FontWeight="SemiBold"/>
+                            <TextBlock Text="Tunnels keep running; right-click the tray icon to connect or exit." Classes="Hint"/>
+                        </StackPanel>
+                    </DockPanel>
+                    
+                    <DockPanel Margin="0,14,0,0">
+                        <ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding StartWithWindows}"/>
+                        <StackPanel>
+                            <TextBlock Text="Start when I log in (in the tray)" FontWeight="SemiBold"/>
+                            <TextBlock Text="Adds SSH Manager to your user's startup programs. Off by default." Classes="Hint"/>
+                        </StackPanel>
+                    </DockPanel>
+                </StackPanel>
+            </Border>
+
+            <TextBlock Text="Files" Classes="SectionTitle"/>
+            <Border Classes="Card">
+                <StackPanel>
+                    <TextBlock Text="Config file" FontWeight="SemiBold"/>
+                    <TextBlock Text="{Binding ConfigPath}" Classes="Hint"/>
+                    <TextBlock Text="Included files" FontWeight="SemiBold" Margin="0,10,0,0"/>
+                    <ItemsControl ItemsSource="{Binding IncludedFiles}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate><TextBlock Text="{Binding}" Classes="Hint"/></DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="App state (favourites, recents, test results)" FontWeight="SemiBold" Margin="0,10,0,0"/>
+                    <TextBlock Text="{Binding StatePath}" Classes="Hint"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                        <ui:Button Icon="Folder24" Content="Open .ssh folder" Command="{Binding OpenSshFolderCommand}" Margin="0,0,8,0"/>
+                        <ui:Button Icon="Folder24" Content="Open state folder" Command="{Binding OpenStateFolderCommand}"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <TextBlock Text="About" Classes="SectionTitle"/>
+            <Border Classes="Card">
+                <StackPanel>
+                    <DockPanel>
+                        <Image DockPanel.Dock="Left" Source="avares://sshmanager/Assets/app.png" Width="40" Height="40" Margin="0,0,12,0"/>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="SSH Manager" FontWeight="SemiBold" FontSize="15"/>
+                            <TextBlock Text="{Binding VersionText}" Classes="Hint"/>
+                        </StackPanel>
+                    </DockPanel>
+                    <DockPanel Margin="0,14,0,0">
+                        <ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding CheckForUpdates}"/>
+                        <StackPanel>
+                            <TextBlock Text="Tell me when a new version is out" FontWeight="SemiBold"/>
+                            <TextBlock Text="Once a day at startup, asks GitHub for the latest release. Nothing else is sent, and nothing downloads by itself." TextWrapping="Wrap" Classes="Hint"/>
+                        </StackPanel>
+                    </DockPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                        <ui:Button Icon="ArrowSync24" Content="Check now" Command="{Binding CheckNowCommand}" Margin="0,0,8,0"/>
+                        <ui:Button Icon="Open24" Content="Releases" Command="{Binding OpenReleasesCommand}" Margin="0,0,8,0"/>
+                        <ui:Button Icon="Code24" Content="GitHub" Command="{Binding OpenGitHubCommand}" Margin="0,0,12,0"/>
+                        <TextBlock Text="{Binding UpdateStatus}" VerticalAlignment="Center" Classes="Hint"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <TextBlock Text="Keyboard shortcuts" Classes="SectionTitle"/>
+            <Border Classes="Card">
+                <TextBlock FontSize="13" LineHeight="22" Text="Ctrl+K quick connect · Ctrl+S save · Ctrl+Z / Ctrl+Y undo / redo · Ctrl+N new host · Ctrl+D duplicate · Del delete (in list) · Ctrl+F search · F5 test · Ctrl+Enter or Enter (in list) connect" Classes="Hint"/>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

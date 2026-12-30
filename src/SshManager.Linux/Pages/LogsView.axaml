@@ -1,0 +1,132 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:ui="using:SshManager.App.Controls" xmlns:avalon="using:AvaloniaEdit" xmlns:core="using:SshManager.Core.Remote" x:Class="SshManager.App.Pages.LogsView">
+    
+
+    <DockPanel Margin="0,8,0,0">
+        <!-- Toolbar -->
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+            <ui:Button DockPanel.Dock="Left" Appearance="Primary" Icon="DocumentSearch24" Content="Find logs" Command="{Binding FindLogsCommand}" IsEnabled="{Binding IsBusy, Converter={StaticResource Invert}}" Margin="0,0,6,0" ToolTip.Tip="Search the home folder and usual system locations for error logs"/>
+            <ui:Button DockPanel.Dock="Left" Icon="ArrowClockwise24" Content="Reload" Command="{Binding ReloadCommand}" IsEnabled="{Binding HasFile}" Margin="0,0,12,0"/>
+            <TextBlock DockPanel.Dock="Left" Text="Lines" VerticalAlignment="Center" Margin="0,0,6,0"/>
+            <ComboBox AutomationProperties.Name="Number of lines" DockPanel.Dock="Left" ItemsSource="{Binding LineCounts}" SelectedItem="{Binding LineCount}" MinWidth="90"/>
+            <TextBlock Text="{Binding LoadedText}" VerticalAlignment="Center" Margin="12,0,0,0" TextTrimming="CharacterEllipsis" Classes="Hint"/>
+        </DockPanel>
+
+        <ProgressBar DockPanel.Dock="Top" IsIndeterminate="True" Height="3" Margin="0,0,0,8" IsVisible="{Binding IsBusy, Converter={StaticResource VisibleWhen}}"/>
+
+        <Border DockPanel.Dock="Top" Margin="0,0,0,8" Padding="14,10" CornerRadius="8" Background="{DynamicResource SystemFillColorCriticalBackgroundBrush}" IsVisible="{Binding Error, Converter={StaticResource VisibleWhen}}">
+            <TextBlock Text="{Binding Error}" TextWrapping="Wrap"/>
+        </Border>
+
+        <Grid>
+            <!-- Empty state -->
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding SearchedOnce, Converter={StaticResource VisibleWhen}, ConverterParameter=invert}">
+                <ui:SymbolIcon Symbol="DocumentSearch24" FontSize="40" HorizontalAlignment="Center" Opacity="0.6"/>
+                <TextBlock Text="No logs loaded" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,8,0,4"/>
+                <TextBlock HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="480" Text="Find logs looks for PHP error_log files, Laravel and WordPress logs, web server, database and system logs (Event Viewer on Windows)." Classes="Hint"/>
+            </StackPanel>
+
+            <Grid IsVisible="{Binding SearchedOnce, Converter={StaticResource VisibleWhen}}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="290" MinWidth="180"/>
+                    <ColumnDefinition Width="8"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+
+                <!-- Log files -->
+                <Border Padding="4" Classes="Card">
+                    <ListBox AutomationProperties.Name="Log files" ItemsSource="{Binding Files}" SelectedItem="{Binding SelectedFile}" Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                        <ListBox.Styles>
+                            <Style Selector="ListBoxItem">
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                            </Style>
+                        </ListBox.Styles>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate DataType="core:LogFile">
+                                <StackPanel x:Name="Item" Margin="0,3" ToolTip.Tip="{Binding Path}">
+                                    <DockPanel>
+                                        <Border DockPanel.Dock="Right" Padding="5,0" CornerRadius="4" VerticalAlignment="Center" Background="{DynamicResource ControlFillColorTertiaryBrush}">
+                                            <TextBlock Text="{Binding Kind}" FontSize="10"/>
+                                        </Border>
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                    </DockPanel>
+                                    <TextBlock Text="{Binding Folder}" FontSize="11" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                    <TextBlock x:Name="Meta" FontSize="11" IsVisible="{Binding Readable, Converter={StaticResource VisibleWhen}}">
+                                        <Run Text="{Binding SizeText, Mode=OneWay}"/><Run Text="  "/><Run Text="{Binding ModifiedText, Mode=OneWay}"/>
+                                    <TextBlock.Foreground><MultiBinding Converter="{StaticResource Rules}" ConverterParameter="$TextFillColorTertiaryBrush|0:True=#D29922"><Binding Path="IsLarge"/></MultiBinding></TextBlock.Foreground></TextBlock>
+                                <StackPanel.Opacity><MultiBinding Converter="{StaticResource Rules}" ConverterParameter="1|0:False=0.5"><Binding Path="Readable"/></MultiBinding></StackPanel.Opacity><TextBlock Text="no permission to read" FontSize="11" Foreground="{DynamicResource TextFillColorTertiaryBrush}" IsVisible="{Binding Readable, Converter={StaticResource VisibleWhen}, ConverterParameter=invert}"/></StackPanel>
+                                
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Border>
+
+                <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" Background="Transparent"/>
+
+                <!-- Viewer -->
+                <DockPanel Grid.Column="2">
+                    <!-- Filters -->
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="Group repeated" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <ToggleSwitch IsChecked="{Binding GroupedView}"/>
+                        </StackPanel>
+                        <WrapPanel>
+                            <CheckBox AutomationProperties.Name="Show errors" IsChecked="{Binding ShowErrors}" Margin="0,0,14,0" MinWidth="0" VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal"><Ellipse Width="8" Height="8" Fill="#E5534B" Margin="0,0,5,0"/><TextBlock Text="Errors"/></StackPanel>
+                            </CheckBox>
+                            <CheckBox AutomationProperties.Name="Show warnings" IsChecked="{Binding ShowWarnings}" Margin="0,0,14,0" MinWidth="0" VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal"><Ellipse Width="8" Height="8" Fill="#D29922" Margin="0,0,5,0"/><TextBlock Text="Warnings"/></StackPanel>
+                            </CheckBox>
+                            <CheckBox AutomationProperties.Name="Show notices" IsChecked="{Binding ShowNotices}" Margin="0,0,14,0" MinWidth="0" VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal"><Ellipse Width="8" Height="8" Fill="#3B8EEA" Margin="0,0,5,0"/><TextBlock Text="Notices"/></StackPanel>
+                            </CheckBox>
+                            <CheckBox IsChecked="{Binding ShowOther}" Content="Other" Margin="0,0,14,0" MinWidth="0" VerticalAlignment="Center"/>
+                            <ui:TextBox AutomationProperties.Name="Filter text" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged, Delay=250}" Icon="Search24" MinWidth="200" Watermark="Filter text…"/>
+                        </WrapPanel>
+                    </DockPanel>
+
+                    <TextBlock DockPanel.Dock="Top" Text="{Binding Counts}" Margin="2,0,0,6" Classes="Hint"/>
+
+                    <Border DockPanel.Dock="Top" Margin="0,0,0,6" Padding="10,6" CornerRadius="6" Background="{DynamicResource SystemFillColorAttentionBackgroundBrush}" IsVisible="{Binding GroupFilter, Converter={StaticResource VisibleWhen}}">
+                        <DockPanel>
+                            <ui:Button DockPanel.Dock="Right" Content="Show all" Command="{Binding ClearGroupFilterCommand}" Padding="10,3"/>
+                            <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+                                <Run Text="Showing only:" FontWeight="SemiBold"/> <Run Text="{Binding GroupFilter.Message, Mode=OneWay}"/>
+                            </TextBlock>
+                        </DockPanel>
+                    </Border>
+
+                    <Grid>
+                        <!-- Raw lines with highlighting -->
+                        <Border Padding="2" Classes="Card" IsVisible="{Binding GroupedView, Converter={StaticResource VisibleWhen}, ConverterParameter=invert}">
+                            <avalon:TextEditor AutomationProperties.Name="Log contents" x:Name="Viewer" IsReadOnly="True" FontFamily="{StaticResource Mono}" FontSize="12.5" ShowLineNumbers="True" WordWrap="False" Background="Transparent" Foreground="{DynamicResource TextFillColorPrimaryBrush}" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"/>
+                        </Border>
+
+                        <!-- Grouped -->
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" IsVisible="{Binding GroupedView, Converter={StaticResource VisibleWhen}}">
+                            <ItemsControl ItemsSource="{Binding Groups}" Margin="0,0,8,8">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="core:LogGroup">
+                                        <Border Margin="0,0,0,6" Padding="12,8" Classes="Card">
+                                            <DockPanel>
+                                                <Border x:Name="CountBadge" DockPanel.Dock="Left" MinWidth="58" Padding="6,2" CornerRadius="4" Margin="0,0,12,0" VerticalAlignment="Top">
+                                                    <TextBlock Text="{Binding CountText}" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                                                <Border.Background><MultiBinding Converter="{StaticResource Rules}" ConverterParameter="$ControlFillColorTertiaryBrush|0:Error=$SystemFillColorCriticalBackgroundBrush|0:Warning=$SystemFillColorCautionBackgroundBrush|0:Notice=$SystemFillColorAttentionBackgroundBrush"><Binding Path="Level"/></MultiBinding></Border.Background></Border>
+                                                <ui:Button DockPanel.Dock="Right" Content="Show lines" Padding="10,3" VerticalAlignment="Top" Margin="12,0,0,0" Command="{Binding $parent[UserControl].DataContext.ShowGroupCommand}" CommandParameter="{Binding}"/>
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding Message}" TextWrapping="Wrap" FontFamily="{StaticResource Mono}" FontSize="12"/>
+                                                    <TextBlock Text="{Binding SeenText}" Margin="0,3,0,0" Classes="Hint"/>
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </Border>
+                                        
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </Grid>
+                </DockPanel>
+            </Grid>
+        </Grid>
+    </DockPanel>
+</UserControl>

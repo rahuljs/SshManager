@@ -1,0 +1,33 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:ui="using:SshManager.App.Controls" x:Class="SshManager.App.Dialogs.NewHostView" Width="460">
+    <StackPanel>
+        <TextBlock Text="Alias" Margin="0,0,0,4"/>
+        <ui:TextBox x:Name="AliasBox" Text="{Binding Alias, UpdateSourceTrigger=PropertyChanged}" Watermark="e.g. web1 — you'll type ssh web1"/>
+
+        <TextBlock Text="HostName" Margin="0,12,0,4"/>
+        <ui:TextBox Text="{Binding HostName, UpdateSourceTrigger=PropertyChanged}" Watermark="IP address or DNS name"/>
+
+        <Grid Margin="0,12,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="12"/>
+                <ColumnDefinition Width="110"/>
+            </Grid.ColumnDefinitions>
+            <StackPanel>
+                <TextBlock Text="User" Margin="0,0,0,4"/>
+                <ui:TextBox Text="{Binding User, UpdateSourceTrigger=PropertyChanged}" Watermark="optional"/>
+            </StackPanel>
+            <StackPanel Grid.Column="2">
+                <TextBlock Text="Port" Margin="0,0,0,4"/>
+                <ui:TextBox Text="{Binding Port, UpdateSourceTrigger=PropertyChanged}" Watermark="22"/>
+            </StackPanel>
+        </Grid>
+
+        <TextBlock Text="Key (IdentityFile)" Margin="0,12,0,4"/>
+        <ui:EditCombo ItemsSource="{Binding KeyFiles}" Value="{Binding IdentityFile, UpdateSourceTrigger=PropertyChanged}"/>
+
+        <TextBlock Text="Group" Margin="0,12,0,4"/>
+        <ui:EditCombo ItemsSource="{Binding Groups}" Value="{Binding Group, UpdateSourceTrigger=PropertyChanged}"/>
+
+        <CheckBox Content="Test the connection after adding" IsChecked="{Binding TestAfterAdding}" Margin="0,14,0,0"/>
+    </StackPanel>
+</UserControl>

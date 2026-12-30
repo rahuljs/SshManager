@@ -1,0 +1,112 @@
+<Window x:Class="SshManager.App.MainWindow"
+        xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="using:SshManager.App.Controls"
+        xmlns:vm="using:SshManager.App.ViewModels"
+        xmlns:pages="using:SshManager.App.Pages"
+        Title="{Binding WindowTitle}" Icon="avares://sshmanager/Assets/app.png"
+        Width="1180" Height="760" MinWidth="860" MinHeight="520"
+        WindowStartupLocation="CenterScreen">
+    <Window.DataTemplates>
+        <DataTemplate DataType="vm:HostsViewModel"><pages:HostsPage /></DataTemplate>
+        <DataTemplate DataType="vm:DashboardViewModel"><pages:DashboardPage /></DataTemplate>
+        <DataTemplate DataType="vm:SitesViewModel"><pages:SitesPage /></DataTemplate>
+        <DataTemplate DataType="vm:KeysViewModel"><pages:KeysPage /></DataTemplate>
+        <DataTemplate DataType="vm:TunnelsViewModel"><pages:TunnelsPage /></DataTemplate>
+        <DataTemplate DataType="vm:SettingsViewModel"><pages:SettingsPage /></DataTemplate>
+    </Window.DataTemplates>
+
+    <Grid RowDefinitions="Auto,*">
+        <!-- Command bar -->
+        <DockPanel Margin="12,10,12,8">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+                <ui:Button Appearance="Primary" Icon="Save24" Content="Save" Command="{Binding SaveCommand}" ToolTip.Tip="Save (Ctrl+S)" />
+                <ui:Button Icon="ArrowUndo24" Command="{Binding UndoCommand}" ToolTip.Tip="Undo (Ctrl+Z)" />
+                <ui:Button Icon="ArrowRedo24" Command="{Binding RedoCommand}" ToolTip.Tip="Redo (Ctrl+Y)" />
+                <ui:Button Icon="ArrowClockwise24" Command="{Binding ReloadCommand}" ToolTip.Tip="Reload from disk" />
+                <ui:Button Appearance="Transparent" Icon="Search24" Content="Quick connect" Command="{Binding OpenPaletteCommand}" ToolTip.Tip="Ctrl+K" />
+            </StackPanel>
+            <TextBlock HorizontalAlignment="Right" VerticalAlignment="Center" Classes="Hint" Text="{Binding Session.Main.File.ConfigPath}" />
+        </DockPanel>
+
+        <Grid Grid.Row="1" ColumnDefinitions="Auto,*">
+            <!-- Left rail -->
+            <ListBox ItemsSource="{Binding Pages}" SelectedItem="{Binding SelectedPage}" Width="80" Margin="6,0,0,8">
+                <ListBox.ItemTemplate>
+                    <DataTemplate DataType="vm:NavItem">
+                        <StackPanel Margin="0,6" HorizontalAlignment="Center">
+                            <ui:SymbolIcon Symbol="{Binding Icon}" FontSize="22" HorizontalAlignment="Center" />
+                            <TextBlock Text="{Binding Title}" FontSize="11" Margin="0,4,0,0" HorizontalAlignment="Center" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+                <ListBox.Styles>
+                    <Style Selector="ListBoxItem"><Setter Property="Padding" Value="2,2" /></Style>
+                </ListBox.Styles>
+            </ListBox>
+
+            <Grid Grid.Column="1" Margin="6,0,12,12" RowDefinitions="Auto,*">
+                <StackPanel>
+                    <Border Margin="0,0,0,8" Padding="14,10" CornerRadius="8" Background="{DynamicResource SystemFillColorCautionBackgroundBrush}"
+                            IsVisible="{Binding ExternalChange}">
+                        <DockPanel>
+                            <ui:Button DockPanel.Dock="Right" Content="Reload (discard mine)" Command="{Binding ReloadCommand}" />
+                            <TextBlock VerticalAlignment="Center" TextWrapping="Wrap"
+                                       Text="The config was changed outside SSH Manager while you have unsaved edits. Saving will ask before overwriting." />
+                        </DockPanel>
+                    </Border>
+                    <Border Margin="0,0,0,8" Padding="14,8" CornerRadius="8" Background="{DynamicResource SystemFillColorAttentionBackgroundBrush}"
+                            IsVisible="{Binding AvailableUpdate, Converter={StaticResource VisibleWhen}}">
+                        <DockPanel>
+                            <ui:Button DockPanel.Dock="Right" Icon="Dismiss24" Appearance="Transparent" Padding="6" Command="{Binding DismissUpdateCommand}" ToolTip.Tip="Skip this version" />
+                            <ui:Button DockPanel.Dock="Right" Content="Release notes" Command="{Binding ReleaseNotesCommand}" Margin="6,0" />
+                            <ui:Button DockPanel.Dock="Right" Appearance="Primary" Icon="ArrowDownload24" Content="Download" Command="{Binding DownloadUpdateCommand}"
+                                       ToolTip.Tip="Opens the .deb download in your browser; install it to upgrade" />
+                            <TextBlock Text="{Binding UpdateText}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                        </DockPanel>
+                    </Border>
+                </StackPanel>
+                <ContentControl Grid.Row="1" Content="{Binding SelectedPage.Page}" Focusable="False"
+                                HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+            </Grid>
+        </Grid>
+
+        <!-- Toast -->
+        <Border Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,24" MinWidth="360" MaxWidth="720" Padding="14,10" CornerRadius="8"
+                Background="{DynamicResource SolidBackgroundFillColorTertiaryBrush}" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" BorderThickness="1"
+                BoxShadow="0 4 18 0 #60000000" DataContext="{Binding Toast}" IsVisible="{Binding IsOpen}">
+            <DockPanel>
+                <Ellipse Width="10" Height="10" Margin="0,0,10,0" VerticalAlignment="Center" Fill="{Binding Kind, Converter={StaticResource StatusBrush}}" />
+                <ui:Button DockPanel.Dock="Right" Icon="Dismiss24" Appearance="Transparent" Command="{Binding CloseCommand}" Margin="6,0,0,0" Padding="6" ToolTip.Tip="Close" />
+                <ui:Button DockPanel.Dock="Right" Content="{Binding ActionText}" Command="{Binding RunActionCommand}" Margin="10,0,0,0"
+                           IsVisible="{Binding ActionText, Converter={StaticResource VisibleWhen}}" />
+                <TextBlock Text="{Binding Message}" TextWrapping="Wrap" VerticalAlignment="Center" />
+            </DockPanel>
+        </Border>
+
+        <!-- Quick-connect palette -->
+        <Panel Grid.RowSpan="2" IsVisible="{Binding IsPaletteOpen}">
+            <Border Background="#66000000" PointerPressed="PaletteBackdrop_PointerPressed" />
+            <Border Classes="Card" Width="560" VerticalAlignment="Top" Margin="0,90,0,0" Padding="10" BoxShadow="0 6 30 0 #80000000"
+                    Background="{DynamicResource SolidBackgroundFillColorBaseBrush}">
+                <StackPanel>
+                    <ui:TextBox x:Name="PaletteBox" Watermark="Connect to… (type an alias or hostname, Enter to connect)" Icon="Search24"
+                                Text="{Binding PaletteQuery, UpdateSourceTrigger=PropertyChanged}" />
+                    <ListBox ItemsSource="{Binding PaletteResults}" SelectedItem="{Binding PaletteSelection}" Margin="0,8,0,0" MaxHeight="360"
+                             DoubleTapped="PaletteList_DoubleTapped">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate DataType="vm:HostItemViewModel">
+                                <DockPanel Margin="2,4">
+                                    <Ellipse Width="8" Height="8" Margin="0,0,10,0" VerticalAlignment="Center" Fill="{Binding Status, Converter={StaticResource StatusBrush}}" />
+                                    <TextBlock Text="{Binding Alias}" FontWeight="SemiBold" Width="180" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding Subtitle}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                                </DockPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <TextBlock Classes="Hint" Margin="4,6,0,0" Text="↑↓ choose · Enter connect · Esc close" />
+                </StackPanel>
+            </Border>
+        </Panel>
+    </Grid>
+</Window>

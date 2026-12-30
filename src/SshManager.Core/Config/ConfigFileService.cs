@@ -57,10 +57,12 @@ public sealed class ConfigFileService
     {
         if (!force && ChangedOnDisk()) throw new ConfigChangedOnDiskException();
 
-        System.IO.Directory.CreateDirectory(Directory);
-        var temp = ConfigPath + ".sshmanager.tmp";
+        CreatePrivateDirectory(Directory);
+        // A config that is a symbolic link (common with dotfiles) stays a link: its target is replaced instead.
+        var target = File.Exists(ConfigPath) ? File.ResolveLinkTarget(ConfigPath, returnFinalTarget: true)?.FullName ?? ConfigPath : ConfigPath;
+        var temp = target + ".sshmanager.tmp";
         var text = doc.ToText();
-        await File.WriteAllTextAsync(temp, text, new UTF8Encoding(false));
+        await WritePrivateAsync(temp, text, File.Exists(target) ? target : null);
 
         try
         {
@@ -70,8 +72,8 @@ public sealed class ConfigFileService
 
             string? backup = File.Exists(ConfigPath) ? backups.Create(ConfigPath) : null;
 
-            if (File.Exists(ConfigPath)) File.Replace(temp, ConfigPath, destinationBackupFileName: null);
-            else File.Move(temp, ConfigPath);
+            if (File.Exists(target)) File.Replace(temp, target, destinationBackupFileName: null);
+            else File.Move(temp, target);
 
             _loadedWriteTimeUtc = File.GetLastWriteTimeUtc(ConfigPath);
             SavedText = text;
@@ -86,9 +88,31 @@ public sealed class ConfigFileService
     /// <summary>Writes the in-memory document next to the real config so ssh -G can read unsaved edits.</summary>
     public async Task<string> WritePreviewAsync(SshConfigDocument doc)
     {
-        System.IO.Directory.CreateDirectory(Directory);
+        CreatePrivateDirectory(Directory);
         var path = $"{ConfigPath}.sshmanager-preview-{Guid.NewGuid():N}.tmp"; // unique: tests can run in parallel
-        await File.WriteAllTextAsync(path, doc.ToText(), new UTF8Encoding(false));
+        await WritePrivateAsync(path, doc.ToText(), null);
         return path;
+    }
+
+    private static void CreatePrivateDirectory(string path)
+    {
+        if (OperatingSystem.IsWindows()) System.IO.Directory.CreateDirectory(path);
+        else if (!System.IO.Directory.Exists(path))
+            System.IO.Directory.CreateDirectory(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+    }
+
+    /// <summary>On Linux ssh refuses a config that others can write to, so new files are private (600) and existing ones keep their mode.</summary>
+    private static async Task WritePrivateAsync(string path, string text, string? sameModeAs)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            await File.WriteAllTextAsync(path, text, new UTF8Encoding(false));
+            return;
+        }
+        File.Delete(path);
+        const UnixFileMode mine = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        await using (var stream = new FileStream(path, new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, UnixCreateMode = mine }))
+            await stream.WriteAsync(new UTF8Encoding(false).GetBytes(text));
+        if (sameModeAs is not null) File.SetUnixFileMode(path, File.GetUnixFileMode(sameModeAs));
     }
 }

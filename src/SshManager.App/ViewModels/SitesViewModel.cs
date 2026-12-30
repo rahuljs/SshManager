@@ -390,6 +390,7 @@ internal static class VsCode
 {
     public static string? Find()
     {
+        if (!OperatingSystem.IsWindows()) return SshManager.Core.Tools.Platform.FindOnPath("code") ?? (File.Exists("/snap/bin/code") ? "/snap/bin/code" : null);
         var candidates = new List<string>
         {
             System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "Microsoft VS Code", "bin", "code.cmd"),
